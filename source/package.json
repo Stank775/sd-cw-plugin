@@ -1,0 +1,40 @@
+{
+  "name": "sd-cw-grid",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stream Deck plugin for triggering CharacterWorks grid buttons.",
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c",
+    "watch": "rollup -c -w",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test",
+    "test:integration": "node tests/plugin-integration.ts",
+    "test:ui": "node tests/ui-smoke.ts",
+    "live-check": "node scripts/live-check.ts",
+    "validate": "streamdeck validate com.sdcwplugs.cwgrid.sdPlugin --no-update-check",
+    "bundle": "streamdeck pack com.sdcwplugs.cwgrid.sdPlugin --output dist --force --no-update-check",
+    "release": "rollup -c && tsc --noEmit -p tsconfig.json && node --test && node tests/plugin-integration.ts && streamdeck validate com.sdcwplugs.cwgrid.sdPlugin --no-update-check && streamdeck pack com.sdcwplugs.cwgrid.sdPlugin --output dist --force --no-update-check"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "3.0.9"
+  },
+  "devDependencies": {
+    "@elgato/cli": "1.10.8",
+    "@elgato/utils": "0.7.2",
+    "@rollup/plugin-commonjs": "^29.0.2",
+    "@rollup/plugin-node-resolve": "^15.2.2",
+    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-typescript": "^12.1.0",
+    "@tsconfig/node24": "^24.0.6",
+    "@types/node": "~24.1.0",
+    "playwright-core": "^1.55.0",
+    "rollup": "^4.0.2",
+    "tslib": "^2.6.2",
+    "typescript": "^5.9.3",
+    "ws": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

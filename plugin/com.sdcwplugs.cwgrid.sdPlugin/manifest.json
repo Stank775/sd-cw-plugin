@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "CharacterWorks 网格控制",
+  "Version": "1.0.0.0",
+  "Author": "sd-cw-plugs",
+  "Description": "读取 CharacterWorks 网页网格控制器中的按钮，并将其绑定到 Stream Deck 按键上一键触发。",
+  "UUID": "com.sdcwplugs.cwgrid",
+  "Category": "CharacterWorks 网格控制",
+  "CategoryIcon": "imgs/plugin/category-icon",
+  "Icon": "imgs/plugin/marketplace",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "Nodejs": {
+    "Version": "24"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    }
+  ],
+  "Actions": [
+    {
+      "Name": "触发网格按钮",
+      "UUID": "com.sdcwplugs.cwgrid.trigger",
+      "Icon": "imgs/actions/trigger/icon",
+      "Tooltip": "从 CharacterWorks 网格控制器中选择一个按钮，按下按键即可触发。",
+      "PropertyInspectorPath": "ui/trigger.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/trigger/key",
+          "TitleAlignment": "middle",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

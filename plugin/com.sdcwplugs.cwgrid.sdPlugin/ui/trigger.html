@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head lang="zh-CN">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CharacterWorks 网格控制</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="pi.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span class="brand-tile tile-magenta"></span>
+            <span class="brand-tile tile-cyan"></span>
+            <span class="brand-tile tile-yellow"></span>
+            <span class="brand-tile tile-green"></span>
+          </div>
+          <div class="brand-copy">
+            <span class="brand-kicker">CHARACTERWORKS</span>
+            <h1>网格控制</h1>
+          </div>
+        </div>
+        <div id="statusPill" class="status-pill is-loading" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">读取中</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="card connection-card" aria-labelledby="connectionTitle">
+          <div class="card-title-row">
+            <h2 id="connectionTitle">控制器地址</h2>
+            <span class="card-note">与网页网格控制器同源</span>
+          </div>
+          <form id="hostForm" class="host-form" novalidate>
+            <label class="sr-only" for="hostInput">CharacterWorks 网格控制器地址</label>
+            <input
+              id="hostInput"
+              class="text-input host-input"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="http://<IP>:5201"
+              disabled
+            />
+            <button id="hostSaveBtn" class="btn btn-soft" type="submit" disabled>保存</button>
+          </form>
+          <p id="hostError" class="inline-error" hidden></p>
+          <div class="connection-foot">
+            <span id="catalogMeta" class="catalog-meta">正在读取网格…</span>
+            <button id="refreshBtn" class="link-btn" type="button" disabled>
+              <svg class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>刷新</span>
+            </button>
+          </div>
+        </section>
+
+        <div id="catalogError" class="alert" role="alert" hidden>
+          <span class="alert-mark" aria-hidden="true">!</span>
+          <div class="alert-copy">
+            <strong>无法读取网格</strong>
+            <p id="catalogErrorText"></p>
+          </div>
+        </div>
+
+        <section class="card binding-card" aria-labelledby="bindingTitle">
+          <div class="card-title-row">
+            <h2 id="bindingTitle">当前绑定</h2>
+            <span id="bindingBadge" class="mini-badge" hidden>已绑定</span>
+          </div>
+
+          <div id="bindingEmpty" class="empty-state">
+            <div class="empty-art" aria-hidden="true">
+              <span class="empty-art-strip"></span>
+              <span class="empty-art-plus">+</span>
+            </div>
+            <div>
+              <strong>尚未绑定按钮</strong>
+              <p>从网格控制器中点选一个按钮，绑定到当前按键。</p>
+            </div>
+          </div>
+
+          <div id="binding" hidden>
+            <div class="binding-main">
+              <div id="keyPreview" class="key-preview" aria-hidden="true">
+                <div id="keyPreviewStrip" class="key-preview-strip"></div>
+                <div id="keyPreviewText" class="key-preview-text"></div>
+                <div id="keyPreviewBadge" class="key-preview-badge" hidden></div>
+              </div>
+              <div class="binding-detail">
+                <div id="bindingLocation" class="binding-location"></div>
+                <div id="bindingActions" class="binding-actions"></div>
+              </div>
+            </div>
+            <div id="missingWarning" class="warning-inline" hidden>
+              这个按钮已不在当前网格中。请点击“更换按钮”重新选择；按键暂时不会触发。
+            </div>
+          </div>
+
+          <div class="button-row">
+            <button id="chooseBtn" class="btn btn-primary" type="button" disabled>选择网格按钮</button>
+            <button id="clearBtn" class="btn btn-ghost" type="button" hidden>解除绑定</button>
+          </div>
+
+          <div class="label-field">
+            <label for="labelInput">按键短标签 <span>可选</span></label>
+            <input
+              id="labelInput"
+              class="text-input"
+              type="text"
+              maxlength="40"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="留空则显示按钮原文"
+              disabled
+            />
+            <p class="help-text">适配小尺寸按键，例如“今日出战”或“全员停止”。更换按钮时会清空。</p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <span class="footer-dot" aria-hidden="true"></span>
+        点击按键即可触发 CharacterWorks 中对应的网格按钮
+      </footer>
+    </div>
+
+    <div
+      id="overlay"
+      class="overlay"
+      hidden
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="overlayTitle"
+    >
+      <header class="overlay-header">
+        <div>
+          <div class="eyebrow">CharacterWorks 网格控制器</div>
+          <h2 id="overlayTitle">选择按钮</h2>
+        </div>
+        <button id="overlayClose" class="icon-btn" type="button" aria-label="关闭选择面板">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M6 6l12 12M18 6L6 18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </header>
+
+      <div class="overlay-controls">
+        <div id="gridTabs" class="grid-tabs" role="tablist" aria-label="选择网格"></div>
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="搜索全部网格的按钮…"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-label="搜索全部网格的按钮"
+          />
+          <button id="searchClear" class="search-clear" type="button" aria-label="清空搜索" hidden>×</button>
+        </div>
+      </div>
+
+      <div id="overlayNotice" class="overlay-notice" role="status" hidden></div>
+
+      <div class="overlay-content">
+        <div id="gridView" class="grid-view" hidden>
+          <div id="gridScroll" class="grid-scroll">
+            <div id="gridStage" class="grid-stage" role="group" aria-label="网格按钮"></div>
+          </div>
+          <p class="overlay-hint">按行、列排列，与 CharacterWorks 网页网格控制器一致。左右滑动可查看全部列。</p>
+        </div>
+
+        <div id="searchView" class="search-view" hidden>
+          <div id="searchMeta" class="search-meta"></div>
+          <div id="searchResults" class="search-results"></div>
+        </div>
+
+        <div id="overlayEmpty" class="overlay-empty" hidden></div>
+
+        <div id="overlayLoading" class="overlay-loading" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>正在读取网格…</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <span class="toast-dot" aria-hidden="true"></span>
+      <span id="toastText"></span>
+    </div>
+
+    <script src="pi.js"></script>
+  </body>
+</html>
