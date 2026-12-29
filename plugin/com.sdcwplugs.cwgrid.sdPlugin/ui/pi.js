@@ -39,6 +39,8 @@
     labelFocused: false,
     labelComposing: false,
     labelSavePending: false,
+    fontSizeTimer: null,
+    fontSizePending: false,
     toastTimer: null,
     lastFocus: null,
   };
@@ -73,6 +75,9 @@
       "chooseBtn",
       "clearBtn",
       "labelInput",
+      "fontSizeAuto",
+      "fontSizeRange",
+      "fontSizeValue",
       "overlay",
       "overlayClose",
       "gridTabs",
@@ -151,6 +156,9 @@
     }
     if (typeof raw.label === "string") {
       settings.label = raw.label;
+    }
+    if (typeof raw.fontSize === "number" && Number.isFinite(raw.fontSize)) {
+      settings.fontSize = Math.round(raw.fontSize);
     }
     if (raw.missing === true) {
       settings.missing = true;
@@ -326,6 +334,9 @@
     if (longestLine > 8 && model.lines.length <= 2) {
       fontSize = Math.max(8, fontSize - (longestLine - 8) * 0.28);
     }
+    if (typeof state.settings.fontSize === "number") {
+      fontSize = clamp(Math.round(state.settings.fontSize * 0.52), 8, 16);
+    }
     el.keyPreview.style.setProperty("--preview-font", `${fontSize.toFixed(1)}px`);
   }
 
@@ -369,6 +380,78 @@
       }
     }
     renderKeyPreview();
+  }
+
+  function renderFontSizeControls() {
+    const bound = hasBinding(state.settings);
+    const manual = typeof state.settings.fontSize === "number";
+    const enabled = bound && state.connected;
+    el.fontSizeAuto.disabled = !enabled;
+    el.fontSizeRange.disabled = !enabled || !manual;
+    el.fontSizeAuto.checked = !manual;
+    if (manual) {
+      el.fontSizeRange.value = String(clamp(Math.round(state.settings.fontSize), 10, 30));
+      el.fontSizeValue.textContent = `${Math.round(state.settings.fontSize)} px`;
+    } else {
+      el.fontSizeValue.textContent = "自动";
+    }
+  }
+
+  function applyFontSizeToSettings() {
+    if (el.fontSizeAuto.checked) {
+      const next = { ...state.settings };
+      delete next.fontSize;
+      state.settings = next;
+    } else {
+      state.settings = { ...state.settings, fontSize: Number(el.fontSizeRange.value) };
+    }
+  }
+
+  function scheduleFontSizeSave() {
+    if (state.fontSizeTimer !== null) {
+      clearTimeout(state.fontSizeTimer);
+    }
+    state.fontSizePending = true;
+    state.fontSizeTimer = setTimeout(() => {
+      state.fontSizeTimer = null;
+      flushFontSizeSave();
+    }, 300);
+  }
+
+  function flushFontSizeSave() {
+    if (state.fontSizeTimer !== null) {
+      clearTimeout(state.fontSizeTimer);
+      state.fontSizeTimer = null;
+    }
+    if (!state.fontSizePending) {
+      return;
+    }
+    state.fontSizePending = false;
+    if (!state.connected || !hasBinding(state.settings)) {
+      return;
+    }
+    try {
+      sendSetSettings(sanitizeSettings(state.settings));
+    } catch (error) {
+      showToast(`字号保存失败：${errorMessage(error)}`, "error");
+    }
+  }
+
+  function handleFontSizeAutoChange() {
+    applyFontSizeToSettings();
+    renderFontSizeControls();
+    renderKeyPreview();
+    scheduleFontSizeSave();
+  }
+
+  function handleFontSizeRangeInput() {
+    if (el.fontSizeAuto.checked) {
+      return;
+    }
+    state.settings = { ...state.settings, fontSize: Number(el.fontSizeRange.value) };
+    el.fontSizeValue.textContent = `${Number(el.fontSizeRange.value)} px`;
+    renderKeyPreview();
+    scheduleFontSizeSave();
   }
 
   function renderHost() {
@@ -453,6 +536,7 @@
     renderCatalogMeta();
     renderCatalogError();
     renderBinding();
+    renderFontSizeControls();
     if (state.overlayOpen) {
       renderOverlay();
     }
@@ -782,6 +866,13 @@
     const same = hasBinding(local) && sameBinding(local, incoming);
     if (same && (state.labelFocused || state.labelSavePending)) {
       incoming.label = local.label || "";
+    }
+    if (same && state.fontSizePending) {
+      if (typeof local.fontSize === "number") {
+        incoming.fontSize = local.fontSize;
+      } else {
+        delete incoming.fontSize;
+      }
     }
     if (!same) {
       cancelLabelSave();
@@ -1378,6 +1469,11 @@
     state.labelFocused = false;
     state.labelComposing = false;
     cancelLabelSave();
+    if (state.fontSizeTimer !== null) {
+      clearTimeout(state.fontSizeTimer);
+      state.fontSizeTimer = null;
+    }
+    state.fontSizePending = false;
     closeOverlay(false);
     el.hostInput.value = state.host;
     el.labelInput.value = state.settings.label || "";
@@ -1453,6 +1549,8 @@
       state.labelComposing = false;
       handleLabelInput();
     });
+    el.fontSizeAuto.addEventListener("change", handleFontSizeAutoChange);
+    el.fontSizeRange.addEventListener("input", handleFontSizeRangeInput);
 
     el.overlayClose.addEventListener("click", handleOverlayClose);
     el.gridTabs.addEventListener("click", handleGridTabClick);
@@ -1464,6 +1562,9 @@
     window.addEventListener("beforeunload", () => {
       if (state.labelSavePending) {
         flushLabelSave();
+      }
+      if (state.fontSizePending) {
+        flushFontSizeSave();
       }
       if (state.ws) {
         try {

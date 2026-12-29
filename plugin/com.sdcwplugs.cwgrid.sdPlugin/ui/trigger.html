@@ -117,17 +117,40 @@
 
           <div class="label-field">
             <label for="labelInput">按键短标签 <span>可选</span></label>
-            <input
+            <textarea
               id="labelInput"
-              class="text-input"
-              type="text"
-              maxlength="40"
+              class="text-input textarea"
+              rows="2"
+              maxlength="80"
               autocomplete="off"
               spellcheck="false"
-              placeholder="留空则显示按钮原文"
+              placeholder="留空则显示按钮原文；支持换行"
               disabled
-            />
-            <p class="help-text">适配小尺寸按键，例如“今日出战”或“全员停止”。更换按钮时会清空。</p>
+            ></textarea>
+            <p class="help-text">适配小尺寸按键，支持换行；例如“今日出战”或“全员停止”。更换按钮时会清空。</p>
+          </div>
+
+          <div class="label-field font-size-field">
+            <label for="fontSizeRange">按键字号 <span>可选</span></label>
+            <div class="font-size-row">
+              <label class="check-label">
+                <input id="fontSizeAuto" type="checkbox" checked />
+                <span>自动</span>
+              </label>
+              <input
+                id="fontSizeRange"
+                class="font-size-range"
+                type="range"
+                min="10"
+                max="30"
+                step="1"
+                value="16"
+                disabled
+                aria-label="按键字号"
+              />
+              <span id="fontSizeValue" class="font-size-value">自动</span>
+            </div>
+            <p class="help-text">勾选“自动”时按内容自适应；取消后可手动调整按键文字大小。</p>
           </div>
         </section>
       </main>

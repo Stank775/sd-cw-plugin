@@ -8,6 +8,7 @@ export type GridActionSettings = {
   cellKey?: string;
   cellColor?: number[];
   label?: string;
+  fontSize?: number;
   missing?: boolean;
 };
 
@@ -52,6 +53,9 @@ export function sanitizeActionSettings(raw: unknown): GridActionSettings {
   }
   if (typeof raw.label === "string") {
     settings.label = raw.label;
+  }
+  if (typeof raw.fontSize === "number" && Number.isFinite(raw.fontSize)) {
+    settings.fontSize = Math.round(raw.fontSize);
   }
   if (raw.missing === true) {
     settings.missing = true;

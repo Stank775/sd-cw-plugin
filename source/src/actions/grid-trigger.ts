@@ -306,6 +306,7 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
         text: settings.cellText,
         color: settings.cellColor,
         label: settings.label,
+        fontSize: settings.fontSize,
       }),
     );
   }

@@ -7,6 +7,8 @@ const KEY_PADDING_X = 10;
 const KEY_TEXT_WIDTH = KEY_SIZE - KEY_PADDING_X * 2;
 const KEY_TEXT_TOP = KEY_TOP_BAR_HEIGHT + 10;
 const KEY_MIN_FONT_SIZE = 12;
+const KEY_FONT_SIZE_MIN = 10;
+const KEY_FONT_SIZE_MAX = 30;
 const FONT_SIZES = [21, 20, 19, 18, 17, 16, 15, 14, 13, 12];
 const LINE_HEIGHT_FACTOR = 1.28;
 const FONT_FAMILY = "Microsoft YaHei, PingFang SC, Noto Sans SC, Segoe UI, sans-serif";
@@ -22,6 +24,7 @@ export interface KeyImageInput {
   text?: string;
   color?: readonly number[] | null;
   label?: string;
+  fontSize?: number;
 }
 
 interface TextLayout {
@@ -210,9 +213,42 @@ function wrapsLine(lines: string[], fontSize: number): string[] {
   return lines.flatMap((line) => wrapTextLine(line, KEY_TEXT_WIDTH, fontSize));
 }
 
-function layoutKeyText(sourceLines: string[], hasBadge: boolean): TextLayout {
+function availableTextHeight(hasBadge: boolean): number {
   const bottomPadding = hasBadge ? 30 : 12;
-  const availableHeight = KEY_SIZE - KEY_TEXT_TOP - bottomPadding;
+  return KEY_SIZE - KEY_TEXT_TOP - bottomPadding;
+}
+
+function fitAtFontSize(sourceLines: string[], fontSize: number, hasBadge: boolean): TextLayout {
+  const availableHeight = availableTextHeight(hasBadge);
+  const lineHeight = Math.ceil(fontSize * LINE_HEIGHT_FACTOR);
+  const maxLines = Math.max(1, Math.floor(availableHeight / lineHeight));
+  let wrapped = wrapsLine(sourceLines, fontSize);
+  if (wrapped.length > maxLines) {
+    wrapped = wrapped.slice(0, maxLines);
+    wrapped[wrapped.length - 1] = truncateLine(wrapped[wrapped.length - 1], KEY_TEXT_WIDTH, fontSize);
+  }
+  const top = KEY_TEXT_TOP + (availableHeight - wrapped.length * lineHeight) / 2;
+  return { lines: wrapped, fontSize, lineHeight, top };
+}
+
+/** Clamps a user-provided key font size, returning undefined when invalid. */
+export function normalizeKeyFontSize(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return clamp(Math.round(value), KEY_FONT_SIZE_MIN, KEY_FONT_SIZE_MAX);
+}
+
+function layoutKeyText(sourceLines: string[], hasBadge: boolean, fixedFontSize?: number): TextLayout {
+  const availableHeight = availableTextHeight(hasBadge);
+
+  if (fixedFontSize !== undefined) {
+    return fitAtFontSize(
+      sourceLines,
+      clamp(Math.round(fixedFontSize), KEY_FONT_SIZE_MIN, KEY_FONT_SIZE_MAX),
+      hasBadge,
+    );
+  }
 
   // Prefer a larger font that keeps each logical line intact.
   for (const fontSize of FONT_SIZES) {
@@ -235,16 +271,7 @@ function layoutKeyText(sourceLines: string[], hasBadge: boolean): TextLayout {
   }
 
   // Last resort: clamp to as many lines as fit and add an ellipsis.
-  const fontSize = KEY_MIN_FONT_SIZE;
-  const lineHeight = Math.ceil(fontSize * LINE_HEIGHT_FACTOR);
-  const maxLines = Math.max(1, Math.floor(availableHeight / lineHeight));
-  let wrapped = wrapsLine(sourceLines, fontSize);
-  if (wrapped.length > maxLines) {
-    wrapped = wrapped.slice(0, maxLines);
-    wrapped[wrapped.length - 1] = truncateLine(wrapped[wrapped.length - 1], KEY_TEXT_WIDTH, fontSize);
-  }
-  const top = KEY_TEXT_TOP + (availableHeight - wrapped.length * lineHeight) / 2;
-  return { lines: wrapped, fontSize, lineHeight, top };
+  return fitAtFontSize(sourceLines, KEY_MIN_FONT_SIZE, hasBadge);
 }
 
 function textElements(layout: TextLayout): string {
@@ -266,7 +293,7 @@ function textElements(layout: TextLayout): string {
 export function renderKeySvg(input: KeyImageInput): string {
   const model = describeKeyLabel(input.text, input.label);
   const color = normalizeKeyColor(input.color);
-  const layout = layoutKeyText(model.lines, model.badge !== null);
+  const layout = layoutKeyText(model.lines, model.badge !== null, normalizeKeyFontSize(input.fontSize));
   const [red, green, blue] = color;
 
   let badge = "";

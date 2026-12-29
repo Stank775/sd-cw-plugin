@@ -6,6 +6,7 @@ import {
   describeKeyLabel,
   estimateTextWidth,
   normalizeKeyColor,
+  normalizeKeyFontSize,
   renderKeyDataUrl,
   renderKeySvg,
   svgToDataUrl,
@@ -99,4 +100,17 @@ test("renderKeyDataUrl produces a self-contained SVG data URL", () => {
   const decoded = Buffer.from(dataUrl.slice("data:image/svg+xml;base64,".length), "base64").toString("utf8");
   assert.equal(decoded, renderKeySvg({ text: "今日出战表: 播放", color: [255, 77, 255] }));
   assert.equal(svgToDataUrl("<svg/>"), `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`);
+});
+
+test("fixed fontSize renders at the requested size and out-of-range values are clamped", () => {
+  const svg = renderKeySvg({ text: "今日出战表: 播放", color: [1, 2, 3], label: "今日出战", fontSize: 24 });
+  assert.ok(svg.includes('font-size="24"'));
+
+  const clamped = renderKeySvg({ text: "x", label: "x", fontSize: 99 });
+  assert.ok(clamped.includes('font-size="30"'));
+  assert.ok(!clamped.includes('font-size="99"'));
+
+  assert.equal(normalizeKeyFontSize(undefined), undefined);
+  assert.equal(normalizeKeyFontSize("12"), undefined);
+  assert.equal(normalizeKeyFontSize(14.6), 15);
 });

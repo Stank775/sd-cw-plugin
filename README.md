@@ -24,6 +24,7 @@ Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the 
 - **搜索与切换 / Search & switch**：切换网格或搜索全部网格。Switch grids or search all grids.
 - **一键绑定 / One-click bind**：点击网格按钮即绑定到当前按键。Click a cell to bind it to the current key.
 - **按键外观 / Key artwork**：按颜色、文字和可选短标签生成 144 px SVG 按键图。Generates a 144 px SVG key face from color, text, and optional label.
+- **字号与换行 / Font size & wrapping**：按键文字可自动适配或手动指定字号；短标签支持多行换行。Key text auto-fits or uses a manual font size; the short label supports multi-line wrapping.
 - **可靠触发 / Reliable trigger**：发送与网页控制器一致的 `activate_grid_cell` 命令。Sends the same `activate_grid_cell` command as the web controller.
 - **明确反馈 / Clear feedback**：成功显示 OK，失败显示警告。Shows OK on success and an alert on failure.
 - **变化追踪 / Change tracking**：刷新后更新绑定按键；失效按钮会被标记。Refresh updates bound keys and marks missing cells.
@@ -66,7 +67,7 @@ If the machine cannot reach the internet, Stream Deck cannot download its Node r
 1. 把分类 **CharacterWorks 网格控制** 下的 **触发网格按钮** 拖到按键上。Drag **Trigger Grid Button** (under **CharacterWorks 网格控制**) onto a key.
 2. 选中按键，在“控制器地址”中输入当前环境的地址，例如 `http://<主机>:5201`，或直接粘贴完整的 `http://<主机>:5201/grid.html`，点击“保存”。Select the key, enter the current environment's address (e.g. `http://<host>:5201`, or paste the full `http://<host>:5201/grid.html`), then click **保存 / Save**.
 3. 点击 **选择网格按钮 / Choose Grid Button**，切换网格、点选按钮，或用搜索框查找。Open **Choose Grid Button**, switch grids, click a cell, or search.
-4. 可选填写 **按键短标签 / Key short label**。Optionally set a short label.
+4. 可选填写 **按键短标签 / Key short label**（支持换行），并在 **按键字号 / Key font size** 中选择自动或手动字号。Optionally set a multi-line short label and choose an automatic or manual key font size.
 5. 按下按键触发。Press the key to trigger.
 
 ### 关于多动作单元格 / About multi-action cells
