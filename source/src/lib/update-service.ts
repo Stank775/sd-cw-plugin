@@ -61,7 +61,8 @@ const CAUSE_HINTS: Record<string, string> = {
   EHOSTUNREACH: "主机不可达",
   ENETUNREACH: "网络不可达",
   ETIMEDOUT: "连接超时",
-  CERT_HAS_EXPIRED: "证书已过期",
+  CERT_NOT_YET_VALID: "系统时间不正确（早于证书生效时间）",
+  CERT_HAS_EXPIRED: "系统时间不正确或证书已过期",
   UNABLE_TO_VERIFY_LEAF_SIGNATURE: "证书校验失败",
 };
 

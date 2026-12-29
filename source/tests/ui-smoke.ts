@@ -310,27 +310,21 @@ async function main(): Promise<void> {
 
     await page.screenshot({ path: path.join(SHOTS_DIR, "property-inspector-empty.png"), fullPage: true });
 
-    // Open the visual picker: the first grid must mirror the 13 x 12 controller layout.
+    // Open the picker: grid buttons are shown as a list.
     await page.locator("#chooseBtn").click();
     await page.waitForSelector("#overlay:not([hidden])");
-    await page.waitForSelector("#gridView:not([hidden])");
+    await page.waitForSelector("#searchView:not([hidden])");
     assert.equal(await page.locator("#searchInput").evaluate((node) => node === document.activeElement), true);
     assert.deepEqual(await page.locator("#gridTabs button.grid-tab").allTextContents(), ["网格 1 · 79", "网格 2 · 27"]);
-    assert.equal(await page.locator("#gridStage button.grid-cell").count(), 79);
-    assert.equal(await page.locator("#gridStage .grid-cell.is-empty").count(), 77);
-    assert.equal(await page.locator("#gridStage button.grid-cell").first().locator(".grid-cell-label").textContent(), "今日出战表: 播放");
+    assert.equal(await page.locator("#searchMeta").textContent(), "网格 1 · 79 个按钮");
+    assert.equal(await page.locator("#searchResults button.search-result").count(), 79);
+    assert.equal(await page.locator("#searchResults button.search-result").first().locator(".search-result-text").textContent(), "今日出战表: 播放");
 
-    const overlayMetrics = await page.evaluate(() => {
-      const scroller = document.getElementById("gridScroll")!;
-      return {
-        documentWidth: document.documentElement.scrollWidth,
-        windowWidth: window.innerWidth,
-        scrollWidth: scroller.scrollWidth,
-        clientWidth: scroller.clientWidth,
-      };
-    });
-    assert.equal(overlayMetrics.documentWidth, overlayMetrics.windowWidth);
-    assert.ok(overlayMetrics.scrollWidth > overlayMetrics.clientWidth);
+    const overlayWidth = await page.evaluate(() => ({
+      documentWidth: document.documentElement.scrollWidth,
+      windowWidth: window.innerWidth,
+    }));
+    assert.equal(overlayWidth.documentWidth, overlayWidth.windowWidth);
 
     // Escape closes the picker and restores focus to the trigger button.
     await page.keyboard.press("Escape");
@@ -340,7 +334,7 @@ async function main(): Promise<void> {
     // Reopen and select the first cell.
     await page.locator("#chooseBtn").click();
     await page.waitForSelector("#overlay:not([hidden])");
-    await page.locator("#gridStage button.grid-cell").first().click();
+    await page.locator("#searchResults button.search-result").first().click();
     await page.waitForSelector("#overlay", { state: "hidden" });
     await waitUntil(() => mock.settings.gridName === "网格 1", "binding to be sent to Stream Deck");
     assert.equal(mock.settings.gridName, "网格 1");
@@ -378,10 +372,10 @@ async function main(): Promise<void> {
     await page.setViewportSize({ width: 380, height: 640 });
     await page.waitForFunction(() => window.innerWidth === 380);
 
-    // Grid tabs mirror the second CharacterWorks grid.
+    // Grid tabs switch the list to the second CharacterWorks grid.
     await page.locator("#gridTabs button.grid-tab").filter({ hasText: "网格 2" }).click();
-    assert.equal(await page.locator("#gridStage button.grid-cell").count(), 27);
-    assert.equal(await page.locator("#gridStage .grid-cell.is-empty").count(), 57);
+    assert.equal(await page.locator("#searchMeta").textContent(), "网格 2 · 27 个按钮");
+    assert.equal(await page.locator("#searchResults button.search-result").count(), 27);
     assert.equal(await page.locator("#gridTabs button.grid-tab.is-active").textContent(), "网格 2 · 27");
 
     // Search across all grids, then bind a result from grid 2.
@@ -389,7 +383,7 @@ async function main(): Promise<void> {
     await page.waitForSelector("#searchView:not([hidden])");
     assert.equal(await page.locator("#searchResults button.search-result").count(), 3);
     assert.match(await page.locator("#searchMeta").textContent(), /找到 3 个匹配“身份板”的按钮/);
-    assert.equal(await page.locator("#gridView").isVisible(), false);
+    assert.equal(await page.locator("#searchView").isVisible(), true);
     await page.screenshot({ path: path.join(SHOTS_DIR, "search.png") });
 
     await page.locator("#searchResults button.search-result").filter({ hasText: "身份板: 播放" }).click();

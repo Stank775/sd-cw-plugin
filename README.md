@@ -1,8 +1,8 @@
 # CharacterWorks 网格控制 · Stream Deck 插件 / CharacterWorks Grid — Stream Deck Plugin
 
-在 Stream Deck 按键上触发 CharacterWorks 网页网格控制器里的动作按钮。插件读取网页网格控制器背后的同一套本地接口，在属性检查器中还原网格布局，支持按网格点选、跨网格搜索、按键外观动态生成与自定义短标签。
+在 Stream Deck 按键上触发 CharacterWorks 网页网格控制器里的动作按钮。插件读取网页网格控制器背后的同一套本地接口，在属性检查器中以列表展示网格按钮，支持按网格切换、跨网格搜索、按键外观动态生成与自定义短标签。
 
-Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the same local API behind the CharacterWorks web grid controller, reproduces the grid layout in the property inspector, and supports point-and-click binding, cross-grid search, dynamic key artwork, and custom short labels.
+Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the same local API behind the CharacterWorks web grid controller, shows grid buttons as a list in the property inspector, and supports grid switching, cross-grid search, dynamic key artwork, and custom short labels.
 
 > 插件**不内置任何控制器地址**；不同环境的网格控制器页面地址不同，首次使用时请在属性检查器中填写当前环境的地址。
 > The plugin **ships no hard-coded controller address**. Each environment uses its own grid controller URL, so enter your environment's address in the property inspector on first use.
@@ -11,7 +11,7 @@ Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the 
 
 ![属性检查器 / Property inspector](docs/screenshots/property-inspector.png)
 
-![网格选择器 / Grid picker](docs/screenshots/button-picker.png)
+![按钮列表 / Button list](docs/screenshots/button-picker.png)
 
 ![跨网格搜索 / Cross-grid search](docs/screenshots/search.png)
 
@@ -20,7 +20,7 @@ Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the 
 ## 功能 / Features
 
 - **实时读取 / Live read**：读取网格名称、尺寸、按钮文字、快捷键、颜色与位置。Reads grid names, sizes, button text, hotkeys, colors, and positions.
-- **还原网页网格 / Mirrors the web grid**：按列、行渲染，空位保留。Renders cells by column/row and keeps empty placeholders.
+- **列表展示 / List view**：获取网格数据后以列表展示每个按钮（网格、行列位置、文字、颜色）。Shows every button as a list item with grid, position, text, and color.
 - **搜索与切换 / Search & switch**：切换网格或搜索全部网格。Switch grids or search all grids.
 - **一键绑定 / One-click bind**：点击网格按钮即绑定到当前按键。Click a cell to bind it to the current key.
 - **按键外观 / Key artwork**：按颜色、文字和可选短标签生成 144 px SVG 按键图。Generates a 144 px SVG key face from color, text, and optional label.
