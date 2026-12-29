@@ -34,6 +34,7 @@
     overlayOpen: false,
     activeGrid: null,
     query: "",
+    viewMode: "list",
     pending: new Map(),
     requestSeq: 0,
     labelTimer: null,
@@ -95,9 +96,14 @@
       "overlay",
       "overlayClose",
       "gridTabs",
+      "viewListBtn",
+      "viewGridBtn",
       "searchInput",
       "searchClear",
       "overlayNotice",
+      "gridView",
+      "gridScroll",
+      "gridStage",
       "searchView",
       "searchMeta",
       "searchResults",
@@ -694,8 +700,10 @@
     }
 
     renderGridTabs();
+    renderViewToggle();
     el.overlayEmpty.hidden = true;
     el.searchView.hidden = true;
+    el.gridView.hidden = true;
 
     if (!catalog) {
       if (!state.loading) {
@@ -709,26 +717,43 @@
       return;
     }
 
-    el.searchView.hidden = false;
-
     if (state.query.trim().length > 0) {
+      el.searchView.hidden = false;
       renderSearchResults();
       return;
     }
 
     const grid = catalog.grids.find((item) => item.name === state.activeGrid) ?? catalog.grids[0];
     if (!grid) {
-      el.searchView.hidden = true;
       createEmptyOverlayMessage("暂无可选按钮", "CharacterWorks 的网格中还没有可用按钮。");
       return;
     }
     if (grid.cells.length === 0) {
-      el.searchView.hidden = true;
       createEmptyOverlayMessage(`“${grid.name}”中暂无按钮`, "切换到其他网格，或使用上方搜索查找全部网格中的按钮。");
       return;
     }
 
-    renderGridList(grid);
+    if (state.viewMode === "grid") {
+      el.gridView.hidden = false;
+      renderGridView(grid);
+    } else {
+      el.searchView.hidden = false;
+      renderGridList(grid);
+    }
+  }
+
+  function renderViewToggle() {
+    const isGrid = state.viewMode === "grid";
+    el.viewListBtn.classList.toggle("is-active", !isGrid);
+    el.viewGridBtn.classList.toggle("is-active", isGrid);
+  }
+
+  function handleViewModeChange(mode) {
+    if (mode !== "list" && mode !== "grid") {
+      return;
+    }
+    state.viewMode = mode;
+    renderOverlay();
   }
 
   function renderGridTabs() {
@@ -752,6 +777,99 @@
       fragment.append(tab);
     }
     el.gridTabs.append(fragment);
+  }
+
+  function createGridCell(grid, cell) {
+    const [column, row] = cell.position;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "grid-cell";
+    button.dataset.gridName = grid.name;
+    button.dataset.column = String(column);
+    button.dataset.row = String(row);
+    button.style.setProperty("--cell-color", colorToCss(cell.color));
+
+    const lines = dedupeLines(cell.text);
+    const displayText = lines.join("\n") || "（无文字）";
+    button.title = `${grid.name} · 第 ${row + 1} 行 · 第 ${column + 1} 列\n${displayText}`;
+    button.setAttribute("aria-label", `${displayText}，${grid.name}，第 ${row + 1} 行第 ${column + 1} 列`);
+    if (
+      hasBinding(state.settings) &&
+      state.settings.gridName === grid.name &&
+      state.settings.column === column &&
+      state.settings.row === row
+    ) {
+      button.classList.add("is-bound");
+      button.setAttribute("aria-pressed", "true");
+    } else {
+      button.setAttribute("aria-pressed", "false");
+    }
+
+    const strip = document.createElement("span");
+    strip.className = "grid-cell-strip";
+    strip.setAttribute("aria-hidden", "true");
+
+    const label = document.createElement("span");
+    label.className = "grid-cell-label";
+    label.textContent = displayText;
+
+    button.append(strip, label);
+
+    if (
+      hasBinding(state.settings) &&
+      state.settings.gridName === grid.name &&
+      state.settings.column === column &&
+      state.settings.row === row
+    ) {
+      const check = document.createElement("span");
+      check.className = "grid-cell-check";
+      check.setAttribute("aria-hidden", "true");
+      check.textContent = "✓";
+      button.append(check);
+    }
+    if (lines.length > 1) {
+      button.classList.add("has-count");
+      const count = document.createElement("span");
+      count.className = "grid-cell-count";
+      count.textContent = `${lines.length}项`;
+      count.setAttribute("aria-hidden", "true");
+      button.append(count);
+    }
+    return button;
+  }
+
+  function renderGridView(grid) {
+    let columns = isNonNegativeInteger(grid.size[0]) ? grid.size[0] : 0;
+    let rows = isNonNegativeInteger(grid.size[1]) ? grid.size[1] : 0;
+    for (const cell of grid.cells) {
+      columns = Math.max(columns, cell.position[0] + 1);
+      rows = Math.max(rows, cell.position[1] + 1);
+    }
+    columns = Math.max(1, columns);
+    rows = Math.max(1, rows);
+
+    el.gridStage.style.setProperty("--grid-columns", String(columns));
+    el.gridStage.setAttribute("aria-label", `${grid.name} 网格按钮，共 ${grid.cells.length} 个`);
+    const cellsByPosition = new Map(grid.cells.map((cell) => [`${cell.position[0]},${cell.position[1]}`, cell]));
+    const fragment = document.createDocumentFragment();
+
+    for (let row = 0; row < rows; row += 1) {
+      for (let column = 0; column < columns; column += 1) {
+        const cell = cellsByPosition.get(`${column},${row}`);
+        if (cell) {
+          fragment.append(createGridCell(grid, cell));
+        } else {
+          const empty = document.createElement("div");
+          empty.className = "grid-cell is-empty";
+          empty.setAttribute("aria-hidden", "true");
+          fragment.append(empty);
+        }
+      }
+    }
+
+    el.gridStage.replaceChildren(fragment);
+    el.gridScroll.scrollTop = 0;
+    el.gridScroll.scrollLeft = 0;
   }
 
   function cellMatchesQuery(grid, cell, tokens) {
@@ -1417,7 +1535,7 @@
   }
 
   function handleCellClick(event) {
-    const target = event.target instanceof Element ? event.target.closest("button.search-result") : null;
+    const target = event.target instanceof Element ? event.target.closest("button.grid-cell, button.search-result") : null;
     if (!target) {
       return;
     }
@@ -1501,6 +1619,7 @@
     state.catalog = null;
     state.catalogError = "";
     state.activeGrid = null;
+    state.viewMode = "list";
     state.host = "";
     state.hostDraft = "";
     state.hostDirty = false;
@@ -1607,6 +1726,9 @@
 
     el.overlayClose.addEventListener("click", handleOverlayClose);
     el.gridTabs.addEventListener("click", handleGridTabClick);
+    el.viewListBtn.addEventListener("click", () => handleViewModeChange("list"));
+    el.viewGridBtn.addEventListener("click", () => handleViewModeChange("grid"));
+    el.gridStage.addEventListener("click", handleCellClick);
     el.searchResults.addEventListener("click", handleCellClick);
     el.searchInput.addEventListener("input", handleSearchInput);
     el.searchClear.addEventListener("click", clearSearch);

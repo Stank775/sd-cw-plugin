@@ -326,6 +326,17 @@ async function main(): Promise<void> {
     }));
     assert.equal(overlayWidth.documentWidth, overlayWidth.windowWidth);
 
+    // Switch to grid view and verify the original grid layout renders.
+    await page.locator("#viewGridBtn").click();
+    await page.waitForSelector("#gridView:not([hidden])");
+    assert.equal(await page.locator("#gridStage button.grid-cell").count(), 79);
+    assert.equal(await page.locator("#gridStage .grid-cell.is-empty").count(), 77);
+
+    // Switch back to list view.
+    await page.locator("#viewListBtn").click();
+    await page.waitForSelector("#searchView:not([hidden])");
+    assert.equal(await page.locator("#searchResults button.search-result").count(), 79);
+
     // Escape closes the picker and restores focus to the trigger button.
     await page.keyboard.press("Escape");
     await page.waitForSelector("#overlay", { state: "hidden" });

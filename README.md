@@ -20,7 +20,7 @@ Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the 
 ## 功能 / Features
 
 - **实时读取 / Live read**：读取网格名称、尺寸、按钮文字、快捷键、颜色与位置。Reads grid names, sizes, button text, hotkeys, colors, and positions.
-- **列表展示 / List view**：获取网格数据后以列表展示每个按钮（网格、行列位置、文字、颜色）。Shows every button as a list item with grid, position, text, and color.
+- **列表 / 网格展示 / List & grid view**：网格按钮可切换为列表（网格、行列位置、文字、颜色）或原始网格布局。Switch between a list and the original grid layout.
 - **搜索与切换 / Search & switch**：切换网格或搜索全部网格。Switch grids or search all grids.
 - **一键绑定 / One-click bind**：点击网格按钮即绑定到当前按键。Click a cell to bind it to the current key.
 - **按键外观 / Key artwork**：按颜色、文字和可选短标签生成 144 px SVG 按键图。Generates a 144 px SVG key face from color, text, and optional label.

@@ -207,6 +207,10 @@
 
       <div class="overlay-controls">
         <div id="gridTabs" class="grid-tabs" role="tablist" aria-label="选择网格"></div>
+        <div class="view-toggle" role="group" aria-label="展示方式">
+          <button id="viewListBtn" class="view-toggle-btn is-active" type="button">列表</button>
+          <button id="viewGridBtn" class="view-toggle-btn" type="button">网格</button>
+        </div>
         <div class="search-box">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
@@ -231,6 +235,12 @@
         <div id="searchView" class="search-view">
           <div id="searchMeta" class="search-meta"></div>
           <div id="searchResults" class="search-results"></div>
+        </div>
+
+        <div id="gridView" class="grid-view" hidden>
+          <div id="gridScroll" class="grid-scroll">
+            <div id="gridStage" class="grid-stage" role="group" aria-label="网格按钮"></div>
+          </div>
         </div>
 
         <div id="overlayEmpty" class="overlay-empty" hidden></div>

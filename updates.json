@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0.0",
-  "notes": "网格按钮改为列表展示；改进更新检查的错误提示（可识别系统时间不正确导致的证书错误）。",
+  "version": "1.4.0.0",
+  "notes": "网格数据支持“列表 / 原始网格”两种展示方式切换；新增可选的跳过更新服务器证书校验选项。",
   "url": "https://api.github.com/repos/Stank775/sd-cw-plugin/contents/plugin/com.sdcwplugs.cwgrid.streamDeckPlugin",
   "changelogUrl": "https://github.com/Stank775/sd-cw-plugin/blob/main/CHANGELOG.md"
 }
