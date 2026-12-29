@@ -37,6 +37,7 @@ interface PiRequest {
   pi?: string;
   host?: string;
   force: boolean;
+  insecure: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -53,6 +54,7 @@ function parsePiRequest(value: unknown): PiRequest | null {
     pi: typeof value.pi === "string" ? value.pi : undefined,
     host: typeof value.host === "string" ? value.host : undefined,
     force: value.force === true,
+    insecure: value.insecure === true,
   };
 }
 
@@ -192,7 +194,8 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
     switch (request.type) {
       case "hello": {
         try {
-          const host = await this.#readHost();
+          const globalSettings = await this.#readGlobal();
+          const host = hostFromSettings(globalSettings.host);
           if (!host) {
             await this.#send({
               ...base,
@@ -210,6 +213,7 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
             type: "bootstrap",
             host,
             settings,
+            insecureUpdate: globalSettings.insecureUpdate === true,
           });
         } catch (error) {
           const message = errorMessage(error);
@@ -280,7 +284,8 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
       }
       case "checkUpdate": {
         try {
-          const result = await this.#updates.checkForUpdate();
+          const verifyTls = !(await this.#insecureUpdate());
+          const result = await this.#updates.checkForUpdate(undefined, verifyTls);
           await this.#send({ ...base, type: "updateCheck", ok: true, ...result });
         } catch (error) {
           await this.#send({ ...base, type: "updateCheck", ok: false, message: errorMessage(error) });
@@ -289,10 +294,22 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
       }
       case "downloadUpdate": {
         try {
-          const filePath = await this.#updates.downloadUpdate();
+          const verifyTls = !(await this.#insecureUpdate());
+          const filePath = await this.#updates.downloadUpdate(verifyTls);
           await this.#send({ ...base, type: "updateDownload", ok: true, path: filePath });
         } catch (error) {
           await this.#send({ ...base, type: "updateDownload", ok: false, message: errorMessage(error) });
+        }
+        return;
+      }
+      case "setInsecureUpdate": {
+        try {
+          const insecure = request.insecure === true;
+          const current = sanitizeGlobalSettings(await streamDeck.settings.getGlobalSettings());
+          await streamDeck.settings.setGlobalSettings({ ...current, insecureUpdate: insecure });
+          await this.#send({ ...base, type: "insecureUpdateResult", ok: true, insecure });
+        } catch (error) {
+          await this.#send({ ...base, type: "insecureUpdateResult", ok: false, message: errorMessage(error) });
         }
         return;
       }
@@ -316,8 +333,17 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
   }
 
   async #readHost(): Promise<string | undefined> {
-    const raw = sanitizeGlobalSettings(await streamDeck.settings.getGlobalSettings());
-    return hostFromSettings(raw.host);
+    const global = await this.#readGlobal();
+    return hostFromSettings(global.host);
+  }
+
+  async #readGlobal(): Promise<ReturnType<typeof sanitizeGlobalSettings>> {
+    return sanitizeGlobalSettings(await streamDeck.settings.getGlobalSettings());
+  }
+
+  async #insecureUpdate(): Promise<boolean> {
+    const global = await this.#readGlobal();
+    return global.insecureUpdate === true;
   }
 
   async #markMissing(actionInstance: KeyAction<GridActionSettings>, settings: GridActionSettings, reason: string): Promise<void> {

@@ -49,6 +49,7 @@
     updateError: "",
     updateChecked: false,
     updateDownloadedPath: "",
+    insecureUpdate: false,
     toastTimer: null,
     lastFocus: null,
   };
@@ -90,6 +91,7 @@
       "updateStatus",
       "checkUpdateBtn",
       "openUpdateBtn",
+      "insecureUpdateToggle",
       "overlay",
       "overlayClose",
       "gridTabs",
@@ -468,6 +470,8 @@
     el.checkUpdateBtn.disabled = !state.connected || state.updateBusy;
     el.checkUpdateBtn.textContent = state.updateBusy ? "检查中…" : "检查更新";
     el.openUpdateBtn.hidden = !state.updateReady;
+    el.insecureUpdateToggle.checked = state.insecureUpdate === true;
+    el.insecureUpdateToggle.disabled = !state.connected;
 
     el.updateStatus.classList.remove("is-update", "is-error");
     if (state.updateBusy) {
@@ -554,6 +558,27 @@
         showToast(response.message || "打开安装包失败。", "error");
       }
     } catch (error) {
+      showToast(errorMessage(error), "error");
+    }
+  }
+
+  async function handleInsecureUpdateToggle() {
+    const requested = el.insecureUpdateToggle.checked;
+    try {
+      const response = await request("setInsecureUpdate", { insecure: requested }, 10_000);
+      if (response.ok === true) {
+        state.insecureUpdate = response.insecure === true;
+        el.insecureUpdateToggle.checked = state.insecureUpdate;
+        showToast(
+          state.insecureUpdate ? "已开启跳过证书校验（不安全，请仅临时使用）" : "已恢复证书校验",
+          state.insecureUpdate ? "error" : "success",
+        );
+      } else {
+        el.insecureUpdateToggle.checked = state.insecureUpdate;
+        showToast(response.message || "设置失败。", "error");
+      }
+    } catch (error) {
+      el.insecureUpdateToggle.checked = state.insecureUpdate;
       showToast(errorMessage(error), "error");
     }
   }
@@ -1009,6 +1034,7 @@
       state.hostDraft = state.host;
       state.hostDirty = false;
       state.needsHost = false;
+      state.insecureUpdate = bootstrap.insecureUpdate === true;
       if (!state.labelFocused && !state.labelSavePending) {
         state.settings = sanitizeSettings(bootstrap.settings);
         el.labelInput.value = state.settings.label || "";
@@ -1488,6 +1514,7 @@
     state.updateError = "";
     state.updateChecked = false;
     state.updateDownloadedPath = "";
+    state.insecureUpdate = false;
     state.settings = sanitizeSettings(actionInfo?.payload?.settings);
     state.labelFocused = false;
     state.labelComposing = false;
@@ -1576,6 +1603,7 @@
     el.fontSizeRange.addEventListener("input", handleFontSizeRangeInput);
     el.checkUpdateBtn.addEventListener("click", () => void handleCheckUpdate());
     el.openUpdateBtn.addEventListener("click", () => void handleOpenUpdate());
+    el.insecureUpdateToggle.addEventListener("change", () => void handleInsecureUpdateToggle());
 
     el.overlayClose.addEventListener("click", handleOverlayClose);
     el.gridTabs.addEventListener("click", handleGridTabClick);

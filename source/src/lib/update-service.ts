@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { get as httpsGet } from "node:https";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,9 +9,6 @@ import streamDeck from "@elgato/streamdeck";
  * Update sources are hosted in the plugin's own GitHub repository. We use the
  * GitHub Contents API (`api.github.com`) instead of `raw.githubusercontent.com`,
  * because the raw CDN host is frequently blocked even when github.com works.
- *
- * - `updates.json`                    -> repository root
- * - `plugin/com.sdcwplugs.cwgrid.streamDeckPlugin` -> latest installer
  */
 const REPO = "Stank775/sd-cw-plugin";
 export const UPDATE_METADATA_URL = `https://api.github.com/repos/${REPO}/contents/updates.json`;
@@ -95,7 +93,7 @@ function decodeBase64(content: string): Buffer {
   return Buffer.from(content.replace(/\s+/g, ""), "base64");
 }
 
-async function fetchGitHubContent(
+async function fetchGitHubContentSecure(
   url: string,
   fetchImpl: typeof fetch,
 ): Promise<GitHubContent> {
@@ -111,6 +109,41 @@ async function fetchGitHubContent(
     throw new UpdateError(`更新服务器返回 HTTP ${response.status}${detail}`);
   }
   return (await response.json()) as GitHubContent;
+}
+
+function fetchGitHubContentInsecure(url: string): Promise<GitHubContent> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const request = httpsGet(
+      {
+        hostname: parsed.hostname,
+        port: parsed.port || 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        headers: GITHUB_HEADERS,
+        // Opt-in only: skips TLS certificate verification. Required for hosts
+        // whose system clock is wrong (e.g. CERT_NOT_YET_VALID). Not default.
+        rejectUnauthorized: false,
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+        response.on("end", () => {
+          const status = response.statusCode ?? 0;
+          if (status < 200 || status >= 300) {
+            reject(new UpdateError(`更新服务器返回 HTTP ${status}`));
+            return;
+          }
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")) as GitHubContent);
+          } catch {
+            reject(new UpdateError("更新信息格式不正确"));
+          }
+        });
+      },
+    );
+    request.on("error", (error) => reject(new UpdateError(describeErrorCause(error))));
+    request.setTimeout(30_000, () => request.destroy(new Error("请求超时")));
+  });
 }
 
 function openPath(filePath: string): Promise<void> {
@@ -142,10 +175,15 @@ export class UpdateService {
     this.#fetchImpl = fetchImpl;
   }
 
-  async checkForUpdate(currentVersionOverride?: string): Promise<UpdateCheckResult> {
+  async checkForUpdate(
+    currentVersionOverride?: string,
+    verifyTls = true,
+  ): Promise<UpdateCheckResult> {
     let content: string | undefined;
     try {
-      const payload = await fetchGitHubContent(UPDATE_METADATA_URL, this.#fetchImpl);
+      const payload = verifyTls
+        ? await fetchGitHubContentSecure(UPDATE_METADATA_URL, this.#fetchImpl)
+        : await fetchGitHubContentInsecure(UPDATE_METADATA_URL);
       content = payload.content;
     } catch (error) {
       if (error instanceof UpdateError) {
@@ -189,10 +227,12 @@ export class UpdateService {
     return this.#downloadedPath;
   }
 
-  async downloadUpdate(): Promise<string> {
+  async downloadUpdate(verifyTls = true): Promise<string> {
     let content: string | undefined;
     try {
-      const payload = await fetchGitHubContent(UPDATE_INSTALLER_URL, this.#fetchImpl);
+      const payload = verifyTls
+        ? await fetchGitHubContentSecure(UPDATE_INSTALLER_URL, this.#fetchImpl)
+        : await fetchGitHubContentInsecure(UPDATE_INSTALLER_URL);
       content = payload.content;
     } catch (error) {
       if (error instanceof UpdateError) {

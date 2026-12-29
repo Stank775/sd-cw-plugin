@@ -1538,3 +1538,11 @@ input:focus-visible {
 .update-status.is-error {
   color: #ffb9bf;
 }
+
+.update-insecure {
+  margin: 0 0 10px;
+}
+
+.update-insecure .check-label {
+  font-weight: 500;
+}

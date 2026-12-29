@@ -14,6 +14,7 @@ export type GridActionSettings = {
 
 export type GlobalSettings = {
   host?: string;
+  insecureUpdate?: boolean;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,10 +65,17 @@ export function sanitizeActionSettings(raw: unknown): GridActionSettings {
 }
 
 export function sanitizeGlobalSettings(raw: unknown): GlobalSettings {
-  if (!isRecord(raw) || typeof raw.host !== "string") {
+  if (!isRecord(raw)) {
     return {};
   }
-  return { host: raw.host };
+  const settings: GlobalSettings = {};
+  if (typeof raw.host === "string") {
+    settings.host = raw.host;
+  }
+  if (raw.insecureUpdate === true) {
+    settings.insecureUpdate = true;
+  }
+  return settings;
 }
 
 export function hasBinding(settings: GridActionSettings): boolean {
