@@ -5,14 +5,22 @@ import path from "node:path";
 import streamDeck from "@elgato/streamdeck";
 
 /**
- * Update endpoint metadata is hosted in the plugin's own GitHub repository.
- * Keep `updates.json` at the repository root and the installer under
- * `plugin/com.sdcwplugs.cwgrid.streamDeckPlugin`.
+ * Update sources are hosted in the plugin's own GitHub repository. We use the
+ * GitHub Contents API (`api.github.com`) instead of `raw.githubusercontent.com`,
+ * because the raw CDN host is frequently blocked even when github.com works.
+ *
+ * - `updates.json`                    -> repository root
+ * - `plugin/com.sdcwplugs.cwgrid.streamDeckPlugin` -> latest installer
  */
-export const UPDATE_METADATA_URL =
-  "https://raw.githubusercontent.com/Stank775/sd-cw-plugin/main/updates.json";
+const REPO = "Stank775/sd-cw-plugin";
+export const UPDATE_METADATA_URL = `https://api.github.com/repos/${REPO}/contents/updates.json`;
 export const UPDATE_INSTALLER_URL =
-  "https://raw.githubusercontent.com/Stank775/sd-cw-plugin/main/plugin/com.sdcwplugs.cwgrid.streamDeckPlugin";
+  `https://api.github.com/repos/${REPO}/contents/plugin/com.sdcwplugs.cwgrid.streamDeckPlugin`;
+
+const GITHUB_HEADERS: Record<string, string> = {
+  "User-Agent": "sd-cw-plugs",
+  Accept: "application/vnd.github+json",
+};
 
 export interface UpdateCheckResult {
   currentVersion: string;
@@ -45,6 +53,65 @@ export function compareVersions(left: string, right: string): number {
   return 0;
 }
 
+const CAUSE_HINTS: Record<string, string> = {
+  UND_ERR_CONNECT_TIMEOUT: "连接超时",
+  ECONNRESET: "连接被重置",
+  ECONNREFUSED: "连接被拒绝",
+  ENOTFOUND: "找不到主机",
+  EHOSTUNREACH: "主机不可达",
+  ENETUNREACH: "网络不可达",
+  ETIMEDOUT: "连接超时",
+  CERT_HAS_EXPIRED: "证书已过期",
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: "证书校验失败",
+};
+
+function describeErrorCause(error: unknown): string {
+  const cause = (error as { cause?: unknown } | undefined)?.cause;
+  if (cause && typeof cause === "object") {
+    const code = (cause as { code?: string }).code;
+    if (code) {
+      return CAUSE_HINTS[code] ?? code;
+    }
+    const name = (cause as { name?: string }).name;
+    if (name) {
+      return CAUSE_HINTS[name] ?? name;
+    }
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return "未知网络错误";
+}
+
+interface GitHubContent {
+  content?: string;
+  encoding?: string;
+  message?: string;
+}
+
+function decodeBase64(content: string): Buffer {
+  // GitHub may wrap base64 content with line breaks.
+  return Buffer.from(content.replace(/\s+/g, ""), "base64");
+}
+
+async function fetchGitHubContent(
+  url: string,
+  fetchImpl: typeof fetch,
+): Promise<GitHubContent> {
+  const response = await fetchImpl(url, { headers: GITHUB_HEADERS });
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const body = (await response.json()) as { message?: string };
+      detail = body?.message ? `：${body.message}` : "";
+    } catch {
+      // Ignore non-JSON error bodies.
+    }
+    throw new UpdateError(`更新服务器返回 HTTP ${response.status}${detail}`);
+  }
+  return (await response.json()) as GitHubContent;
+}
+
 function openPath(filePath: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const command =
@@ -75,22 +142,29 @@ export class UpdateService {
   }
 
   async checkForUpdate(currentVersionOverride?: string): Promise<UpdateCheckResult> {
-    let text: string;
+    let content: string | undefined;
     try {
-      const response = await this.#fetchImpl(UPDATE_METADATA_URL);
-      if (!response.ok) {
-        throw new UpdateError(`更新服务器返回 HTTP ${response.status}`);
-      }
-      text = await response.text();
+      const payload = await fetchGitHubContent(UPDATE_METADATA_URL, this.#fetchImpl);
+      content = payload.content;
     } catch (error) {
-      throw new UpdateError(
-        error instanceof Error ? `无法访问更新服务器：${error.message}` : "无法访问更新服务器",
-      );
+      if (error instanceof UpdateError) {
+        throw error;
+      }
+      throw new UpdateError(`无法访问更新服务器：${describeErrorCause(error)}`);
+    }
+
+    if (typeof content !== "string") {
+      throw new UpdateError("更新信息内容为空");
     }
 
     let metadata: { version?: string; notes?: string; changelogUrl?: string; url?: string };
     try {
-      metadata = JSON.parse(text) as { version?: string; notes?: string; changelogUrl?: string; url?: string };
+      metadata = JSON.parse(decodeBase64(content).toString("utf8")) as {
+        version?: string;
+        notes?: string;
+        changelogUrl?: string;
+        url?: string;
+      };
     } catch {
       throw new UpdateError("更新信息格式不正确");
     }
@@ -115,19 +189,22 @@ export class UpdateService {
   }
 
   async downloadUpdate(): Promise<string> {
-    let response: Response;
+    let content: string | undefined;
     try {
-      response = await this.#fetchImpl(UPDATE_INSTALLER_URL);
+      const payload = await fetchGitHubContent(UPDATE_INSTALLER_URL, this.#fetchImpl);
+      content = payload.content;
     } catch (error) {
-      throw new UpdateError(
-        error instanceof Error ? `下载更新包失败：${error.message}` : "下载更新包失败",
-      );
-    }
-    if (!response.ok) {
-      throw new UpdateError(`下载更新包失败：HTTP ${response.status}`);
+      if (error instanceof UpdateError) {
+        throw error;
+      }
+      throw new UpdateError(`下载更新包失败：${describeErrorCause(error)}`);
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer());
+    if (typeof content !== "string") {
+      throw new UpdateError("下载更新包失败：文件内容缺失");
+    }
+
+    const buffer = decodeBase64(content);
     const directory = await mkdtemp(path.join(os.tmpdir(), "sd-cw-plugs-update-"));
     const filePath = path.join(directory, "com.sdcwplugs.cwgrid.streamDeckPlugin");
     await writeFile(filePath, buffer);

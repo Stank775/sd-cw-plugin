@@ -1,6 +1,6 @@
 {
   "version": "1.2.0.0",
   "notes": "新增插件内检查更新、自动下载安装包与打开安装功能。",
-  "url": "https://raw.githubusercontent.com/Stank775/sd-cw-plugin/main/plugin/com.sdcwplugs.cwgrid.streamDeckPlugin",
+  "url": "https://api.github.com/repos/Stank775/sd-cw-plugin/contents/plugin/com.sdcwplugs.cwgrid.streamDeckPlugin",
   "changelogUrl": "https://github.com/Stank775/sd-cw-plugin/blob/main/CHANGELOG.md"
 }
