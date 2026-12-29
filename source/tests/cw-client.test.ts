@@ -215,5 +215,20 @@ test("network failures and timeouts are translated into readable errors", async 
     assert.match(error.message, /超时/);
     return true;
   });
+});
 
+test("transient 502/503/504 responses are retried before failing", async () => {
+  let attempt = 0;
+  const { fetchImpl, calls } = fakeFetch(() => {
+    attempt += 1;
+    if (attempt < 3) {
+      return jsonResponse({ result: "failure", errors: [{ code: "busy", description: "Try later" }] }, 503);
+    }
+    return jsonResponse({ result: "success", grids: ["网格 1"] });
+  });
+
+  const client = new CharacterWorksClient({ fetchImpl, timeoutMs: 5_000 });
+  const names = await client.listGridNames(HOST);
+  assert.deepEqual(names, ["网格 1"]);
+  assert.equal(calls.length, 3);
 });

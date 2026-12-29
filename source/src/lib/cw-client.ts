@@ -50,9 +50,15 @@ export const MAX_GRID_COLUMNS = 64;
 export const MAX_GRID_ROWS = 128;
 
 const MAX_RESPONSE_CHARS = 8_000_000;
+const RETRYABLE_HTTP_STATUS = new Set([502, 503, 504]);
+const RETRY_DELAYS_MS = [600, 1200];
 
 type FetchLike = typeof fetch;
 type JsonRecord = Record<string, unknown>;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -257,75 +263,86 @@ export class CharacterWorksClient {
 
   async #post(host: string, command: Record<string, unknown>): Promise<JsonRecord> {
     const endpoint = `${host.replace(/\/+$/, "")}/`;
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, this.#timeoutMs);
+    const maxAttempts = RETRY_DELAYS_MS.length + 1;
 
-    let response: Response;
-    let text: string;
-    try {
-      response = await this.#fetch(endpoint, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json; charset=utf-8",
-        },
-        body: JSON.stringify(command),
-        signal: controller.signal,
-      });
-      text = await response.text();
-    } catch (error) {
-      if (error instanceof CharacterWorksError) {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, this.#timeoutMs);
+
+      let response: Response;
+      let text: string;
+      try {
+        response = await this.#fetch(endpoint, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json; charset=utf-8",
+          },
+          body: JSON.stringify(command),
+          signal: controller.signal,
+        });
+        text = await response.text();
+      } catch (error) {
+        clearTimeout(timer);
+        if (error instanceof CharacterWorksError) {
+          throw error;
+        }
+        if (timedOut) {
+          throw new CharacterWorksError(
+            "timeout",
+            `连接 ${host} 超时（${Math.round(this.#timeoutMs / 1000)} 秒），请检查网络或控制器地址。`,
+            error,
+          );
+        }
+        throw new CharacterWorksError("network", `无法连接 CharacterWorks（${host}）：${describeErrorCause(error)}。`, error);
+      }
+      clearTimeout(timer);
+
+      let data: unknown;
+      try {
+        data = parseJson(text);
+      } catch (error) {
+        if (!response.ok) {
+          throw new CharacterWorksError("http", `CharacterWorks 返回 HTTP ${response.status}。`, error);
+        }
         throw error;
       }
-      if (timedOut) {
+
+      if (!isRecord(data)) {
+        throw new CharacterWorksError("invalid-response", "CharacterWorks 返回的数据格式不正确。");
+      }
+
+      if (!response.ok) {
+        const status = response.status;
+        const detail = summarizeMessages(readMessages(data.errors));
+        const message = detail
+          ? `CharacterWorks 返回 HTTP ${status}：${detail}`
+          : `CharacterWorks 返回 HTTP ${status}。`;
+        if (RETRYABLE_HTTP_STATUS.has(status) && attempt < RETRY_DELAYS_MS.length) {
+          await sleep(RETRY_DELAYS_MS[attempt]);
+          continue;
+        }
+        throw new CharacterWorksError("http", message);
+      }
+
+      if (data.result !== "success") {
+        const messages = readMessages(data.errors);
+        const detail = summarizeMessages(messages);
         throw new CharacterWorksError(
-          "timeout",
-          `连接 ${host} 超时（${Math.round(this.#timeoutMs / 1000)} 秒），请检查网络或控制器地址。`,
-          error,
+          "remote",
+          detail ? `CharacterWorks 拒绝了请求：${detail}` : "CharacterWorks 拒绝了请求（未提供错误详情）。",
+          undefined,
+          messages[0]?.code,
         );
       }
-      throw new CharacterWorksError("network", `无法连接 CharacterWorks（${host}）：${describeErrorCause(error)}。`, error);
-    } finally {
-      clearTimeout(timer);
+
+      return data;
     }
 
-    let data: unknown;
-    try {
-      data = parseJson(text);
-    } catch (error) {
-      if (!response.ok) {
-        throw new CharacterWorksError("http", `CharacterWorks 返回 HTTP ${response.status}。`, error);
-      }
-      throw error;
-    }
-
-    if (!isRecord(data)) {
-      throw new CharacterWorksError("invalid-response", "CharacterWorks 返回的数据格式不正确。");
-    }
-
-    if (!response.ok) {
-      const detail = summarizeMessages(readMessages(data.errors));
-      throw new CharacterWorksError(
-        "http",
-        detail ? `CharacterWorks 返回 HTTP ${response.status}：${detail}` : `CharacterWorks 返回 HTTP ${response.status}。`,
-      );
-    }
-
-    if (data.result !== "success") {
-      const messages = readMessages(data.errors);
-      const detail = summarizeMessages(messages);
-      throw new CharacterWorksError(
-        "remote",
-        detail ? `CharacterWorks 拒绝了请求：${detail}` : "CharacterWorks 拒绝了请求（未提供错误详情）。",
-        undefined,
-        messages[0]?.code,
-      );
-    }
-
-    return data;
+    throw new CharacterWorksError("http", "CharacterWorks 暂时不可用，请稍后重试。");
   }
 }

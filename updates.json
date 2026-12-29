@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0.0",
-  "notes": "网格数据支持“列表 / 原始网格”两种展示方式切换；新增可选的跳过更新服务器证书校验选项。",
+  "version": "1.4.1.0",
+  "notes": "对 CharacterWorks 返回的 502/503/504 临时错误自动重试，减少偶发读取失败。",
   "url": "https://api.github.com/repos/Stank775/sd-cw-plugin/contents/plugin/com.sdcwplugs.cwgrid.streamDeckPlugin",
   "changelogUrl": "https://github.com/Stank775/sd-cw-plugin/blob/main/CHANGELOG.md"
 }
