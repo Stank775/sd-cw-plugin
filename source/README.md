@@ -57,6 +57,16 @@ With Stream Deck closed, copy `com.sdcwplugs.cwgrid.sdPlugin` into:
 - Windows：`%APPDATA%\Elgato\StreamDeck\Plugins\`
 - macOS：`~/Library/Application Support/com.elgato.StreamDeck/Plugins/`
 
+### 更新插件 / Updating the plugin
+
+更新时**无需卸载旧版本**。插件 UUID 保持不变，只需安装更高版本号的安装包，Stream Deck 会原地覆盖并保留已有绑定与设置。
+
+To update, you do **not** need to uninstall the old version. The plugin UUID stays the same; install the newer package and Stream Deck updates in place, keeping existing bindings and settings.
+
+1. 完全退出 Stream Deck。Quit Stream Deck completely.
+2. 双击新的 `com.sdcwplugs.cwgrid.streamDeckPlugin`（或覆盖 `com.sdcwplugs.cwgrid.sdPlugin` 文件夹）。Double-click the new `.streamDeckPlugin` (or overwrite the `.sdPlugin` folder).
+3. 重新打开 Stream Deck。Reopen Stream Deck.
+
 ### 离线机器的 Node 运行时 / Offline machine Node runtime
 
 若机器无法联网，Stream Deck 无法自动下载 Node 运行时，插件后端会无法启动（表现为“插件未响应/超时”且无日志）。请从能联网且已运行过 Node 插件的机器复制整个 `%APPDATA%\Elgato\StreamDeck\NodeJS\` 目录到本机。
