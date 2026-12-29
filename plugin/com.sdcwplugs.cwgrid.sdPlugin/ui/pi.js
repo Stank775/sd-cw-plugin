@@ -16,6 +16,7 @@
     actionUuid: "com.sdcwplugs.cwgrid.trigger",
     actionContext: null,
     pluginUuid: PLUGIN_UUID,
+    pluginVersion: "",
     connected: false,
     ready: false,
     host: "",
@@ -41,6 +42,13 @@
     labelSavePending: false,
     fontSizeTimer: null,
     fontSizePending: false,
+    updateBusy: false,
+    updateReady: false,
+    updateLatest: "",
+    updateNotes: "",
+    updateError: "",
+    updateChecked: false,
+    updateDownloadedPath: "",
     toastTimer: null,
     lastFocus: null,
   };
@@ -78,6 +86,10 @@
       "fontSizeAuto",
       "fontSizeRange",
       "fontSizeValue",
+      "pluginVersion",
+      "updateStatus",
+      "checkUpdateBtn",
+      "openUpdateBtn",
       "overlay",
       "overlayClose",
       "gridTabs",
@@ -454,6 +466,101 @@
     scheduleFontSizeSave();
   }
 
+  function renderUpdate() {
+    el.pluginVersion.textContent = state.pluginVersion ? `v${state.pluginVersion}` : "";
+    el.checkUpdateBtn.disabled = !state.connected || state.updateBusy;
+    el.checkUpdateBtn.textContent = state.updateBusy ? "检查中…" : "检查更新";
+    el.openUpdateBtn.hidden = !state.updateReady;
+
+    el.updateStatus.classList.remove("is-update", "is-error");
+    if (state.updateBusy) {
+      el.updateStatus.textContent = "正在检查更新…";
+    } else if (state.updateReady) {
+      el.updateStatus.textContent = state.updateNotes
+        ? `发现新版本 v${state.updateLatest}\n\n${state.updateNotes}`
+        : `发现新版本 v${state.updateLatest}`;
+      el.updateStatus.classList.add("is-update");
+    } else if (state.updateError) {
+      el.updateStatus.textContent = state.updateError;
+      el.updateStatus.classList.add("is-error");
+    } else if (state.updateChecked) {
+      el.updateStatus.textContent = "当前已是最新版本。";
+    } else {
+      el.updateStatus.textContent = "尚未检查更新。";
+    }
+  }
+
+  async function handleCheckUpdate() {
+    if (state.updateBusy || !state.connected) {
+      return;
+    }
+    state.updateBusy = true;
+    state.updateReady = false;
+    state.updateError = "";
+    state.updateChecked = false;
+    renderUpdate();
+    try {
+      const response = await request("checkUpdate", {}, 15_000);
+      if (response.ok === true) {
+        state.updateChecked = true;
+        state.updateLatest = response.latestVersion || "";
+        state.updateNotes = response.notes || "";
+        state.updateReady = response.updateAvailable === true;
+        if (state.updateReady) {
+          await handleDownloadUpdate();
+        }
+      } else {
+        state.updateError = response.message || "检查更新失败。";
+      }
+    } catch (error) {
+      state.updateError = errorMessage(error);
+    } finally {
+      state.updateBusy = false;
+      renderUpdate();
+    }
+  }
+
+  async function handleDownloadUpdate() {
+    if (!state.connected) {
+      return;
+    }
+    state.updateBusy = true;
+    renderUpdate();
+    try {
+      const response = await request("downloadUpdate", {}, 60_000);
+      if (response.ok === true) {
+        state.updateReady = true;
+        state.updateDownloadedPath = response.path || "";
+        state.updateNotes = "已自动下载新版本安装包，点击“打开安装包”即可完成更新。";
+      } else {
+        state.updateError = response.message || "下载更新失败。";
+        state.updateReady = false;
+      }
+    } catch (error) {
+      state.updateError = errorMessage(error);
+      state.updateReady = false;
+    } finally {
+      state.updateBusy = false;
+      renderUpdate();
+    }
+  }
+
+  async function handleOpenUpdate() {
+    if (!state.updateReady || !state.connected) {
+      return;
+    }
+    try {
+      const response = await request("openUpdate", {}, 15_000);
+      if (response.ok === true) {
+        showToast(response.message || "已打开安装包。", "success");
+      } else {
+        showToast(response.message || "打开安装包失败。", "error");
+      }
+    } catch (error) {
+      showToast(errorMessage(error), "error");
+    }
+  }
+
   function renderHost() {
     el.hostInput.disabled = !state.connected || state.hostSaving;
     if (document.activeElement !== el.hostInput && !state.hostDirty) {
@@ -537,6 +644,7 @@
     renderCatalogError();
     renderBinding();
     renderFontSizeControls();
+    renderUpdate();
     if (state.overlayOpen) {
       renderOverlay();
     }
@@ -1452,6 +1560,7 @@
     state.actionUuid = actionInfo.action || "com.sdcwplugs.cwgrid.trigger";
     state.actionContext = actionInfo.context || null;
     state.pluginUuid = info?.plugin?.uuid || PLUGIN_UUID;
+    state.pluginVersion = info?.plugin?.version || "";
     state.connected = false;
     state.ready = false;
     state.loading = false;
@@ -1465,6 +1574,13 @@
     state.hostSaving = false;
     state.hostError = "";
     state.needsHost = false;
+    state.updateBusy = false;
+    state.updateReady = false;
+    state.updateLatest = "";
+    state.updateNotes = "";
+    state.updateError = "";
+    state.updateChecked = false;
+    state.updateDownloadedPath = "";
     state.settings = sanitizeSettings(actionInfo?.payload?.settings);
     state.labelFocused = false;
     state.labelComposing = false;
@@ -1551,6 +1667,8 @@
     });
     el.fontSizeAuto.addEventListener("change", handleFontSizeAutoChange);
     el.fontSizeRange.addEventListener("input", handleFontSizeRangeInput);
+    el.checkUpdateBtn.addEventListener("click", () => void handleCheckUpdate());
+    el.openUpdateBtn.addEventListener("click", () => void handleOpenUpdate());
 
     el.overlayClose.addEventListener("click", handleOverlayClose);
     el.gridTabs.addEventListener("click", handleGridTabClick);

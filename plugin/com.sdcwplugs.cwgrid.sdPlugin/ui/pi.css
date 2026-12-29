@@ -1521,3 +1521,20 @@ input:focus-visible {
     transition-duration: 0.001ms !important;
   }
 }
+
+.update-status {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.update-status.is-update {
+  color: #ffd38a;
+}
+
+.update-status.is-error {
+  color: #ffb9bf;
+}

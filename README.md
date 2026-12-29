@@ -25,6 +25,7 @@ Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the 
 - **一键绑定 / One-click bind**：点击网格按钮即绑定到当前按键。Click a cell to bind it to the current key.
 - **按键外观 / Key artwork**：按颜色、文字和可选短标签生成 144 px SVG 按键图。Generates a 144 px SVG key face from color, text, and optional label.
 - **字号与换行 / Font size & wrapping**：按键文字可自动适配或手动指定字号；短标签支持多行换行。Key text auto-fits or uses a manual font size; the short label supports multi-line wrapping.
+- **插件内更新 / In-app update**：属性检查器提供“检查更新”，可自动下载安装包并打开完成原地更新。Check for updates in the inspector; it downloads and opens the installer automatically.
 - **可靠触发 / Reliable trigger**：发送与网页控制器一致的 `activate_grid_cell` 命令。Sends the same `activate_grid_cell` command as the web controller.
 - **明确反馈 / Clear feedback**：成功显示 OK，失败显示警告。Shows OK on success and an alert on failure.
 - **变化追踪 / Change tracking**：刷新后更新绑定按键；失效按钮会被标记。Refresh updates bound keys and marks missing cells.

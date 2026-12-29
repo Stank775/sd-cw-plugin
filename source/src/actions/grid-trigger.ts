@@ -20,6 +20,7 @@ import { CharacterWorksError, type Catalog, type CharacterWorksWarning } from ".
 import { GridService } from "../lib/grid-service.ts";
 import { hostFromSettings, HostError, normalizeHost } from "../lib/host.ts";
 import { renderKeyDataUrl } from "../lib/key-image.ts";
+import { UpdateService } from "../lib/update-service.ts";
 
 export const ACTION_UUID = "com.sdcwplugs.cwgrid.trigger";
 
@@ -65,10 +66,12 @@ function errorMessage(error: unknown): string {
 @action({ UUID: ACTION_UUID })
 export class GridTriggerAction extends SingletonAction<GridActionSettings> {
   readonly #service: GridService;
+  readonly #updates: UpdateService;
 
-  constructor(service: GridService = new GridService()) {
+  constructor(service: GridService = new GridService(), updates: UpdateService = new UpdateService()) {
     super();
     this.#service = service;
+    this.#updates = updates;
   }
 
   override async onWillAppear(ev: WillAppearEvent<GridActionSettings>): Promise<void> {
@@ -272,6 +275,38 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
             code: error instanceof CharacterWorksError ? error.code : "unknown",
             message,
           });
+        }
+        return;
+      }
+      case "checkUpdate": {
+        try {
+          const result = await this.#updates.checkForUpdate();
+          await this.#send({ ...base, type: "updateCheck", ok: true, ...result });
+        } catch (error) {
+          await this.#send({ ...base, type: "updateCheck", ok: false, message: errorMessage(error) });
+        }
+        return;
+      }
+      case "downloadUpdate": {
+        try {
+          const filePath = await this.#updates.downloadUpdate();
+          await this.#send({ ...base, type: "updateDownload", ok: true, path: filePath });
+        } catch (error) {
+          await this.#send({ ...base, type: "updateDownload", ok: false, message: errorMessage(error) });
+        }
+        return;
+      }
+      case "openUpdate": {
+        try {
+          await this.#updates.openInstaller();
+          await this.#send({
+            ...base,
+            type: "updateOpen",
+            ok: true,
+            message: "已打开安装包，请按 Stream Deck 提示完成更新。",
+          });
+        } catch (error) {
+          await this.#send({ ...base, type: "updateOpen", ok: false, message: errorMessage(error) });
         }
         return;
       }
