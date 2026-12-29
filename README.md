@@ -4,8 +4,8 @@
 
 Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the same local API behind the CharacterWorks web grid controller, shows grid buttons as a list in the property inspector, and supports grid switching, cross-grid search, dynamic key artwork, and custom short labels.
 
-> 插件默认使用本地地址 `http://localhost:5201`；如果控制器运行在其他地址，请在属性检查器中修改后保存。
-> The plugin defaults to `http://localhost:5201`. Change it in the property inspector if your controller runs elsewhere.
+> 插件默认地址为 `localhost`、端口 `5201`；如果控制器运行在其他地址或端口，请在属性检查器中修改后保存。
+> The plugin defaults to host `localhost` and port `5201`. Change them in the property inspector if your controller runs elsewhere.
 
 ## 界面预览 / Screenshots
 
@@ -76,7 +76,7 @@ If the machine cannot reach the internet, Stream Deck cannot download its Node r
 ## 使用 / Usage
 
 1. 把分类 **CharacterWorks 网格控制** 下的 **触发网格按钮** 拖到按键上。Drag **Trigger Grid Button** (under **CharacterWorks 网格控制**) onto a key.
-2. 选中按键，在“控制器地址”中输入当前环境的地址，例如 `http://<主机>:5201`，或直接粘贴完整的 `http://<主机>:5201/grid.html`，点击“保存”。Select the key, enter the current environment's address (e.g. `http://<host>:5201`, or paste the full `http://<host>:5201/grid.html`), then click **保存 / Save**.
+2. 选中按键，在“控制器地址”中填写主机名或 IP（默认 `localhost`），在“端口”中填写端口号（默认 `5201`），点击“保存”。Select the key, enter the hostname or IP (default `localhost`) and the port (default `5201`), then click **保存 / Save**.
 3. 点击 **选择网格按钮 / Choose Grid Button**，切换网格、点选按钮，或用搜索框查找。Open **Choose Grid Button**, switch grids, click a cell, or search.
 4. 可选填写 **按键短标签 / Key short label**（支持换行），并在 **按键字号 / Key font size** 中选择自动或手动字号。Optionally set a multi-line short label and choose an automatic or manual key font size.
 5. 按下按键触发。Press the key to trigger.

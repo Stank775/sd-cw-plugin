@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { WebSocketServer } from "ws";
 
-import { normalizeHost } from "../src/lib/host.ts";
+import { buildOrigin, hostnameFromHost, normalizeHost, normalizePort, portFromHost } from "../src/lib/host.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const UI_DIR = path.join(ROOT, "com.sdcwplugs.cwgrid.sdPlugin", "ui");
@@ -29,6 +29,8 @@ const ACTION_UUID = `${PLUGIN_UUID}.trigger`;
 const PI_UUID = "pi-smoke-1";
 const ACTION_CONTEXT = "action-smoke-1";
 const INITIAL_HOST = FIXTURE.host;
+const INITIAL_HOSTNAME = hostnameFromHost(INITIAL_HOST);
+const INITIAL_PORT = portFromHost(INITIAL_HOST);
 
 const EDGE_CANDIDATES = [
   process.env.PLAYWRIGHT_EDGE_PATH,
@@ -193,14 +195,24 @@ class MockStreamDeckAndPlugin {
           ...base,
           type: "bootstrap",
           host: this.host,
+          hostname: hostnameFromHost(this.host),
+          port: portFromHost(this.host),
           settings: this.settings,
         });
         return;
       case "saveHost":
         try {
-          const normalized = normalizeHost(payload.host);
-          this.host = normalized;
-          this.sendToInspector({ ...base, type: "hostResult", ok: true, host: normalized });
+          const hostPart = normalizeHost(payload.host);
+          const port = normalizePort(payload.port);
+          this.host = buildOrigin(hostPart, port);
+          this.sendToInspector({
+            ...base,
+            type: "hostResult",
+            ok: true,
+            host: this.host,
+            hostname: hostnameFromHost(this.host),
+            port,
+          });
         } catch (error) {
           this.sendToInspector({
             ...base,
@@ -306,7 +318,8 @@ async function main(): Promise<void> {
     assert.equal(await page.locator("#catalogMeta").textContent(), "2 个网格 · 106 个按钮");
     assert.equal(await page.locator("#chooseBtn").isEnabled(), true);
     assert.equal(await page.locator("#bindingEmpty").isVisible(), true);
-    assert.equal(await page.locator("#hostInput").inputValue(), INITIAL_HOST);
+    assert.equal(await page.locator("#hostInput").inputValue(), INITIAL_HOSTNAME);
+    assert.equal(await page.locator("#portInput").inputValue(), String(INITIAL_PORT));
 
     await page.screenshot({ path: path.join(SHOTS_DIR, "property-inspector-empty.png"), fullPage: true });
 
@@ -433,11 +446,13 @@ async function main(): Promise<void> {
     const requestsBeforeGoodHost = mock.pluginRequests.length;
     await page.locator("#hostInput").fill("controller.local:5201/grid.html");
     await page.locator("#hostSaveBtn").click();
-    await page.waitForFunction(() => document.getElementById("hostInput")?.value === "http://controller.local:5201");
+    await page.waitForFunction(() => document.getElementById("hostInput")?.value === "controller.local");
     await page.waitForFunction(() => document.getElementById("refreshBtn")?.disabled === false);
     const hostRequests = mock.pluginRequests.slice(requestsBeforeGoodHost);
     const saveRequest = hostRequests.find((request) => request.type === "saveHost");
     assert.equal(saveRequest?.host, "controller.local:5201/grid.html");
+    assert.equal(saveRequest?.port, 5201);
+    assert.equal(await page.locator("#portInput").inputValue(), "5201");
     await waitUntil(
       () => mock.pluginRequests.slice(requestsBeforeGoodHost).some((request) => request.type === "getCatalog" && request.force === true),
       "forced catalog refresh after saving the host",
@@ -450,12 +465,12 @@ async function main(): Promise<void> {
     await page.locator("#hostInput").fill("127.0.0.1:5201");
     const catalogRequestsBeforeBlockedRefresh = mock.pluginRequests.filter((request) => request.type === "getCatalog").length;
     await page.locator("#refreshBtn").click();
-    assert.match(await page.locator("#hostError").textContent(), /地址已修改，请先点击“保存”/);
+    assert.match(await page.locator("#hostError").textContent(), /已修改，请先点击“保存”/);
     assert.equal(
       mock.pluginRequests.filter((request) => request.type === "getCatalog").length,
       catalogRequestsBeforeBlockedRefresh,
     );
-    await page.locator("#hostInput").fill(INITIAL_HOST);
+    await page.locator("#hostInput").fill(INITIAL_HOSTNAME);
     await page.locator("#hostInput").evaluate((node) => (node as HTMLElement).blur());
 
     // Trigger feedback from the plugin is action-scoped and surfaced as a toast.

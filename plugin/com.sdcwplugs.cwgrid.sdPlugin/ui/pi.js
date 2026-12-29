@@ -20,8 +20,10 @@
     connected: false,
     ready: false,
     host: "",
-    hostDraft: "",
+    hostname: "",
+    port: 5201,
     hostDirty: false,
+    portDirty: false,
     hostSaving: false,
     hostError: "",
     needsHost: false,
@@ -66,6 +68,7 @@
       "statusText",
       "hostForm",
       "hostInput",
+      "portInput",
       "hostSaveBtn",
       "hostError",
       "catalogMeta",
@@ -590,9 +593,14 @@
   }
 
   function renderHost() {
-    el.hostInput.disabled = !state.connected || state.hostSaving;
+    const disabled = !state.connected || state.hostSaving;
+    el.hostInput.disabled = disabled;
+    el.portInput.disabled = disabled;
     if (document.activeElement !== el.hostInput && !state.hostDirty) {
-      el.hostInput.value = state.host;
+      el.hostInput.value = state.hostname;
+    }
+    if (document.activeElement !== el.portInput && !state.portDirty) {
+      el.portInput.value = String(state.port);
     }
     el.hostSaveBtn.disabled = !state.connected || state.hostSaving;
     el.hostSaveBtn.textContent = state.hostSaving ? "保存中…" : "保存";
@@ -1134,8 +1142,10 @@
       }
       if (bootstrap.code === "not_configured" || (bootstrap.ok === false && !bootstrap.host)) {
         state.host = "";
-        state.hostDraft = "";
+        state.hostname = "";
+        state.port = 5201;
         state.hostDirty = false;
+        state.portDirty = false;
         state.needsHost = true;
         state.catalog = null;
         state.catalogError = bootstrap.message || "尚未配置 CharacterWorks 控制器地址。";
@@ -1149,8 +1159,10 @@
         throw new Error(bootstrap.message || "插件初始化失败。");
       }
       state.host = typeof bootstrap.host === "string" ? bootstrap.host : "";
-      state.hostDraft = state.host;
+      state.hostname = typeof bootstrap.hostname === "string" ? bootstrap.hostname : "";
+      state.port = typeof bootstrap.port === "number" ? bootstrap.port : 5201;
       state.hostDirty = false;
+      state.portDirty = false;
       state.needsHost = false;
       state.insecureUpdate = bootstrap.insecureUpdate === true;
       if (!state.labelFocused && !state.labelSavePending) {
@@ -1448,7 +1460,24 @@
   }
 
   function handleHostInput() {
-    state.hostDirty = el.hostInput.value.trim() !== state.host;
+    state.hostDirty = el.hostInput.value.trim() !== state.hostname;
+    if (state.hostError) {
+      state.hostError = "";
+      el.hostError.hidden = true;
+    }
+  }
+
+  function parsePortInput() {
+    const raw = el.portInput.value.trim();
+    if (raw === "") {
+      return null;
+    }
+    const value = Number.parseInt(raw, 10);
+    return Number.isInteger(value) && value >= 1 && value <= 65535 ? value : null;
+  }
+
+  function handlePortInput() {
+    state.portDirty = (parsePortInput() ?? 5201) !== state.port;
     if (state.hostError) {
       state.hostError = "";
       el.hostError.hidden = true;
@@ -1459,25 +1488,36 @@
     if (state.hostSaving || !state.connected) {
       return;
     }
-    const draft = el.hostInput.value.trim();
-    if (!draft) {
+    const draftHost = el.hostInput.value.trim();
+    if (!draftHost) {
       state.hostError = "请输入 CharacterWorks 的网格控制器地址。";
       renderHost();
       el.hostInput.focus();
       return;
     }
+    const parsedPort = parsePortInput();
+    if (el.portInput.value.trim() !== "" && parsedPort === null) {
+      state.hostError = "端口号需为 1 到 65535 之间的整数。";
+      renderHost();
+      el.portInput.focus();
+      return;
+    }
+    const port = parsedPort ?? 5201;
     state.hostSaving = true;
     state.hostError = "";
     render();
     let saved = false;
     try {
-      const response = await request("saveHost", { host: draft }, 10_000);
+      const response = await request("saveHost", { host: draftHost, port }, 10_000);
       if (response.ok === true && typeof response.host === "string") {
         state.host = response.host;
-        state.hostDraft = response.host;
+        state.hostname = typeof response.hostname === "string" ? response.hostname : draftHost;
+        state.port = typeof response.port === "number" ? response.port : port;
         state.hostDirty = false;
+        state.portDirty = false;
         state.needsHost = false;
-        el.hostInput.value = response.host;
+        el.hostInput.value = state.hostname;
+        el.portInput.value = String(state.port);
         state.catalog = null;
         state.catalogError = "";
         state.hasLoadedOnce = false;
@@ -1497,6 +1537,7 @@
     }
     if (saved) {
       el.hostInput.blur();
+      el.portInput.blur();
       await loadCatalog(true);
     }
   }
@@ -1511,8 +1552,8 @@
       el.hostInput.focus();
       return;
     }
-    if (el.hostInput.value.trim() !== state.host) {
-      state.hostError = "地址已修改，请先点击“保存”，再刷新网格。";
+    if (state.hostDirty || state.portDirty) {
+      state.hostError = "地址或端口已修改，请先点击“保存”，再刷新网格。";
       renderHost();
       el.hostInput.focus();
       return;
@@ -1621,8 +1662,10 @@
     state.activeGrid = null;
     state.viewMode = "list";
     state.host = "";
-    state.hostDraft = "";
+    state.hostname = "";
+    state.port = 5201;
     state.hostDirty = false;
+    state.portDirty = false;
     state.hostSaving = false;
     state.hostError = "";
     state.needsHost = false;
@@ -1644,7 +1687,8 @@
     }
     state.fontSizePending = false;
     closeOverlay(false);
-    el.hostInput.value = state.host;
+    el.hostInput.value = state.hostname;
+    el.portInput.value = String(state.port);
     el.labelInput.value = state.settings.label || "";
     render();
 
@@ -1696,6 +1740,7 @@
       void saveHost();
     });
     el.hostInput.addEventListener("input", handleHostInput);
+    el.portInput.addEventListener("input", handlePortInput);
     el.refreshBtn.addEventListener("click", handleRefresh);
     el.chooseBtn.addEventListener("click", openOverlay);
     el.clearBtn.addEventListener("click", clearBinding);

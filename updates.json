@@ -1,6 +1,6 @@
 {
-  "version": "1.4.2.0",
-  "notes": "默认控制器地址改为 localhost:5201；对 502/503/504 临时错误自动重试。",
+  "version": "1.5.0.0",
+  "notes": "控制器地址与端口分开填写，端口默认 5201。",
   "url": "https://api.github.com/repos/Stank775/sd-cw-plugin/contents/plugin/com.sdcwplugs.cwgrid.streamDeckPlugin",
   "changelogUrl": "https://github.com/Stank775/sd-cw-plugin/blob/main/CHANGELOG.md"
 }

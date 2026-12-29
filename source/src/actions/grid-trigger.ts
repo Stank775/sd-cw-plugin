@@ -18,7 +18,15 @@ import {
 } from "../lib/action-settings.ts";
 import { CharacterWorksError, type Catalog, type CharacterWorksWarning } from "../lib/cw-client.ts";
 import { GridService } from "../lib/grid-service.ts";
-import { hostFromSettings, HostError, normalizeHost } from "../lib/host.ts";
+import {
+  buildOrigin,
+  hostnameFromHost,
+  HostError,
+  normalizeHost,
+  normalizePort,
+  originFromSettings,
+  portFromHost,
+} from "../lib/host.ts";
 import { renderKeyDataUrl } from "../lib/key-image.ts";
 import { UpdateService } from "../lib/update-service.ts";
 
@@ -36,6 +44,7 @@ interface PiRequest {
   reqId?: string;
   pi?: string;
   host?: string;
+  port?: unknown;
   force: boolean;
   insecure: boolean;
 }
@@ -53,6 +62,7 @@ function parsePiRequest(value: unknown): PiRequest | null {
     reqId: typeof value.reqId === "string" ? value.reqId : undefined,
     pi: typeof value.pi === "string" ? value.pi : undefined,
     host: typeof value.host === "string" ? value.host : undefined,
+    port: value.port,
     force: value.force === true,
     insecure: value.insecure === true,
   };
@@ -195,23 +205,14 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
       case "hello": {
         try {
           const globalSettings = await this.#readGlobal();
-          const host = hostFromSettings(globalSettings.host);
-          if (!host) {
-            await this.#send({
-              ...base,
-              type: "bootstrap",
-              ok: false,
-              code: "not_configured",
-              host: "",
-              message: "尚未配置 CharacterWorks 控制器地址，请在上方输入地址并点击保存。",
-            });
-            return;
-          }
+          const host = originFromSettings(globalSettings.host, globalSettings.port);
           const settings = sanitizeActionSettings(await ev.action.getSettings());
           await this.#send({
             ...base,
             type: "bootstrap",
             host,
+            hostname: hostnameFromHost(host),
+            port: portFromHost(host),
             settings,
             insecureUpdate: globalSettings.insecureUpdate === true,
           });
@@ -230,10 +231,19 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
       }
       case "saveHost": {
         try {
-          const host = normalizeHost(request.host);
+          const hostPart = normalizeHost(request.host);
+          const port = normalizePort(request.port);
+          const host = buildOrigin(hostPart, port);
           const current = sanitizeGlobalSettings(await streamDeck.settings.getGlobalSettings());
-          await streamDeck.settings.setGlobalSettings({ ...current, host });
-          await this.#send({ ...base, type: "hostResult", ok: true, host });
+          await streamDeck.settings.setGlobalSettings({ ...current, host: hostPart, port });
+          await this.#send({
+            ...base,
+            type: "hostResult",
+            ok: true,
+            host,
+            hostname: hostnameFromHost(host),
+            port,
+          });
           streamDeck.logger.info(`CharacterWorks host saved: ${host}`);
         } catch (error) {
           const message = error instanceof HostError ? error.message : errorMessage(error);
@@ -332,9 +342,9 @@ export class GridTriggerAction extends SingletonAction<GridActionSettings> {
     }
   }
 
-  async #readHost(): Promise<string | undefined> {
+  async #readHost(): Promise<string> {
     const global = await this.#readGlobal();
-    return hostFromSettings(global.host);
+    return originFromSettings(global.host, global.port);
   }
 
   async #readGlobal(): Promise<ReturnType<typeof sanitizeGlobalSettings>> {

@@ -316,6 +316,34 @@ svg {
   letter-spacing: -0.01em;
 }
 
+.host-port-sep {
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.port-input {
+  flex: none;
+  width: 66px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+/* Hide the number input spinners; the field is narrow. */
+.port-input::-webkit-outer-spin-button,
+.port-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.port-input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 .textarea {
   height: auto;
   min-height: 54px;

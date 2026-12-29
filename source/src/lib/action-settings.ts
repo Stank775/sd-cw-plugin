@@ -14,6 +14,7 @@ export type GridActionSettings = {
 
 export type GlobalSettings = {
   host?: string;
+  port?: number;
   insecureUpdate?: boolean;
 };
 
@@ -71,6 +72,9 @@ export function sanitizeGlobalSettings(raw: unknown): GlobalSettings {
   const settings: GlobalSettings = {};
   if (typeof raw.host === "string") {
     settings.host = raw.host;
+  }
+  if (isNonNegativeInteger(raw.port) && (raw.port as number) >= 1 && (raw.port as number) <= 65535) {
+    settings.port = raw.port as number;
   }
   if (raw.insecureUpdate === true) {
     settings.insecureUpdate = true;

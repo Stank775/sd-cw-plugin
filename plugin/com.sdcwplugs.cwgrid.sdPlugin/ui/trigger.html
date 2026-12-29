@@ -32,7 +32,7 @@
         <section class="card connection-card" aria-labelledby="connectionTitle">
           <div class="card-title-row">
             <h2 id="connectionTitle">控制器地址</h2>
-            <span class="card-note">与网页网格控制器同源</span>
+            <span class="card-note">默认端口 5201</span>
           </div>
           <form id="hostForm" class="host-form" novalidate>
             <label class="sr-only" for="hostInput">CharacterWorks 网格控制器地址</label>
@@ -44,7 +44,20 @@
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="http://localhost:5201"
+              placeholder="localhost"
+              disabled
+            />
+            <span class="host-port-sep" aria-hidden="true">:</span>
+            <label class="sr-only" for="portInput">端口号</label>
+            <input
+              id="portInput"
+              class="text-input port-input"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="65535"
+              step="1"
+              placeholder="5201"
               disabled
             />
             <button id="hostSaveBtn" class="btn btn-soft" type="submit" disabled>保存</button>

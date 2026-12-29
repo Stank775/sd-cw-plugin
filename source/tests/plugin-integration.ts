@@ -360,12 +360,15 @@ async function main(): Promise<void> {
     assert.equal(globalSettings.host, cwHost);
 
     const hostWithGridPage = `${cwHost}/grid.html`;
-    response = await sendPiRequest({ type: "saveHost", reqId: "host-good", host: hostWithGridPage });
+    response = await sendPiRequest({ type: "saveHost", reqId: "host-good", host: hostWithGridPage, port: cw.port });
     assert.equal(response.payload.ok, true);
     assert.equal(response.payload.host, cwHost);
-    assert.equal(globalSettings.host, cwHost);
+    assert.equal(response.payload.hostname, "127.0.0.1");
+    assert.equal(response.payload.port, cw.port);
+    assert.equal(globalSettings.host, "http://127.0.0.1");
+    assert.equal(globalSettings.port, cw.port);
     const globalWrite = commands.find((command) => command.event === "setGlobalSettings");
-    assert.deepEqual(globalWrite?.payload, { host: cwHost });
+    assert.deepEqual(globalWrite?.payload, { host: "http://127.0.0.1", port: cw.port });
 
     const cwCountBeforeForcedRefresh = cw.commands.length;
     response = await sendPiRequest({ type: "getCatalog", reqId: "catalog-2", force: true });

@@ -50,6 +50,9 @@ test("sanitizeActionSettings keeps only well-typed fields", () => {
   assert.deepEqual(sanitizeActionSettings("broken"), {});
   assert.deepEqual(sanitizeActionSettings({ column: -1, row: 1.5, gridName: "", cellColor: ["x", 1, 2] }), {});
   assert.deepEqual(sanitizeGlobalSettings({ host: "http://10.0.0.10:5201", other: 1 }), { host: "http://10.0.0.10:5201" });
+  assert.deepEqual(sanitizeGlobalSettings({ host: "localhost", port: 8080 }), { host: "localhost", port: 8080 });
+  assert.deepEqual(sanitizeGlobalSettings({ port: 0 }), {});
+  assert.deepEqual(sanitizeGlobalSettings({ port: 65536 }), {});
   assert.deepEqual(sanitizeGlobalSettings(null), {});
 });
 
