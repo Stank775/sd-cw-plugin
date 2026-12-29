@@ -1,3 +1,5 @@
+export const DEFAULT_HOST = "http://localhost:5201";
+
 export class HostError extends Error {
   override readonly name = "HostError";
 
@@ -50,14 +52,14 @@ export function normalizeHost(raw: unknown): string {
   return url.origin;
 }
 
-/** Reads a previously saved host; returns undefined when none is configured. */
-export function hostFromSettings(raw: unknown): string | undefined {
+/** Reads a previously saved host, falling back to the localhost default. */
+export function hostFromSettings(raw: unknown): string {
   if (typeof raw !== "string" || raw.trim() === "") {
-    return undefined;
+    return DEFAULT_HOST;
   }
   try {
     return normalizeHost(raw);
   } catch {
-    return undefined;
+    return DEFAULT_HOST;
   }
 }

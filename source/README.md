@@ -4,8 +4,8 @@
 
 Trigger CharacterWorks grid buttons from Stream Deck keys. The plugin reads the same local API behind the CharacterWorks web grid controller, shows grid buttons as a list in the property inspector, and supports grid switching, cross-grid search, dynamic key artwork, and custom short labels.
 
-> 插件**不内置任何控制器地址**；不同环境的网格控制器页面地址不同，首次使用时请在属性检查器中填写当前环境的地址。
-> The plugin **ships no hard-coded controller address**. Each environment uses its own grid controller URL, so enter your environment's address in the property inspector on first use.
+> 插件默认使用本地地址 `http://localhost:5201`；如果控制器运行在其他地址，请在属性检查器中修改后保存。
+> The plugin defaults to `http://localhost:5201`. Change it in the property inspector if your controller runs elsewhere.
 
 ## 界面预览 / Screenshots
 
